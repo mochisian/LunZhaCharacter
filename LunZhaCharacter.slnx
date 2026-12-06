@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="LunZhaCharacter/LunZhaCharacter.vcxproj" Id="370857bb-3d46-460f-b82c-dfcb3e972b88" />
+</Solution>
