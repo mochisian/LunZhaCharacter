@@ -4,6 +4,7 @@
 #include "Torso.h"
 #include "Arms.h"
 #include "Tyre.h"
+#include "Spear.h"
 
 #pragma comment (lib, "OpenGL32.lib")
 #pragma comment (lib, "GLU32.lib")
@@ -171,6 +172,11 @@ void display()
 
 	// 3-part slouching torso (+ arms through the callback)
 	drawTorso(LOWER_BEND, MID_BEND, UPPER_BEND, drawUpperBody);
+
+	glPushMatrix();
+	glTranslatef(-2.6f, 0.2f, 1.2f);   
+	drawSpear();
+	glPopMatrix();
 
 	//--------------------------------
 	//	End of OpenGL drawing

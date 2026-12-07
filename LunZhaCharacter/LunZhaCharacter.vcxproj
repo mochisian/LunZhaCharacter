@@ -145,11 +145,13 @@
     <ClCompile Include="Arms.cpp" />
     <ClCompile Include="Hair.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="Spear.cpp" />
     <ClCompile Include="Torso.cpp" />
     <ClCompile Include="Tyre.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Arms.h" />
+    <ClInclude Include="Spear.h" />
     <ClInclude Include="Tyre.h" />
     <ClInclude Include="Torso.h" />
   </ItemGroup>
