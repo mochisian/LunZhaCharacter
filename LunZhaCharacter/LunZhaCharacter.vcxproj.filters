@@ -21,9 +21,6 @@
     <ClCompile Include="Torso.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Legs.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="Hair.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -33,7 +30,7 @@
     <ClCompile Include="Arms.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SpecialEffect.cpp">
+    <ClCompile Include="..\..\..\..\Downloads\ass\ass\ass\FabricPixels.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

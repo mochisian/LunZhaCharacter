@@ -3,7 +3,7 @@
 #include <gl/GLU.h>
 #include "Torso.h"
 #include "Arms.h"
-//#include "Tyre.h"
+#include "Tyre.h"
 
 #pragma comment (lib, "OpenGL32.lib")
 #pragma comment (lib, "GLU32.lib")
@@ -164,10 +164,10 @@ void display()
 	glTranslatef(0.0f, -0.3f, -1.4f);
 
 	// Tyre: fixed in the hip frame, the slouched back leans against it
-	//glPushMatrix();
+	glPushMatrix();
 	//glTranslatef(0.0f, TYRE_CENTER_Y, TYRE_CENTER_Z);
-	//drawTyre();
-	//glPopMatrix();
+	drawTyre();
+	glPopMatrix();
 
 	// 3-part slouching torso (+ arms through the callback)
 	drawTorso(LOWER_BEND, MID_BEND, UPPER_BEND, drawUpperBody);
@@ -209,6 +209,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
 
 	//	make context current
 	if (!wglMakeCurrent(hdc, hglrc)) return false;
+	initTyreLighting();
 
 	//--------------------------------
 	//	End initialization
