@@ -1,175 +1,229 @@
 #include <Windows.h>
-#include <GL/gl.h>
-#include <GL/glu.h>
+#include <gl/GL.h>
+#include <gl/GLU.h>
 #include <cmath>
 #include "Torso.h"
 
-static const int   SEGMENTS = 32;
-static const float PI = 3.14159265f;
+// Defined in drawLegs.cpp
+GLuint getPantsFabricTexture();
 
-static void setSkin() { glColor3f(0.90f, 0.70f, 0.50f); }
-static void setGold() { glColor3f(0.85f, 0.65f, 0.15f); }
-static void setPants() { glColor3f(0.55f, 0.05f, 0.05f); }
-static void setTopMid() { glColor3f(0.70f, 0.10f, 0.10f); }
-static void setTopUp() { glColor3f(0.80f, 0.12f, 0.10f); }
-
-// Radius profile of the (unbent) torso: y = 0 (waist) .. 3 (shoulders)
-static float profileRX(float y) { return 0.9f + 0.35f * (y / 3.0f); }
-static float profileRZ(float y) { return 0.6f + 0.15f * (y / 3.0f); }
-
-// Elliptical frustum, base at local y = 0, top at local y = h
-static void drawFrustum(float h, float rx0, float rz0, float rx1, float rz1)
+namespace
 {
-    glBegin(GL_QUAD_STRIP);
-    for (int i = 0; i <= SEGMENTS; i++)
+    constexpr int SEGMENTS = 32;
+    constexpr float PI = 3.14159265f;
+
+    float profileRX(float y)
     {
-        float a = 2.0f * PI * i / SEGMENTS;
-        float x = cosf(a);
-        float z = sinf(a);
-
-        glVertex3f(rx1 * x, h, rz1 * z);
-        glVertex3f(rx0 * x, 0.0f, rz0 * z);
+        return 0.90f + 0.35f * (y / 3.0f);
     }
-    glEnd();
-}
 
-// One torso part: profile from yStart to yEnd, local base at y = 0
-static void drawSection(float yStart, float yEnd)
-{
-    drawFrustum(yEnd - yStart,
-        profileRX(yStart), profileRZ(yStart),
-        profileRX(yEnd), profileRZ(yEnd));
-}
-
-// Thin band (trim / waistband) slightly wider than the torso.
-// Profile range yStart..yEnd, placed at local height localY.
-static void drawBand(float yStart, float yEnd, float localY, float grow)
-{
-    glPushMatrix();
-    glTranslatef(0, localY, 0);
-    drawFrustum(yEnd - yStart,
-        profileRX(yStart) * grow, profileRZ(yStart) * grow,
-        profileRX(yEnd) * grow, profileRZ(yEnd) * grow);
-    glPopMatrix();
-}
-
-// Flat cover for an open end
-static void drawCap(float rx, float rz, float y)
-{
-    glBegin(GL_TRIANGLE_FAN);
-    glVertex3f(0.0f, y, 0.0f);
-    for (int i = 0; i <= SEGMENTS; i++)
+    float profileRZ(float y)
     {
-        float a = 2.0f * PI * i / SEGMENTS;
-        glVertex3f(rx * cosf(a), y, rz * sinf(a));
+        return 0.60f + 0.15f * (y / 3.0f);
     }
-    glEnd();
-}
 
-// Ellipsoid (rx, rz, rz) at a hinge: fills the wedge gap on the outside of the bend
-static void drawJoint(float rx, float rz)
-{
-    GLUquadric* q = gluNewQuadric();
+    void setSkin()
+    {
+        glDisable(GL_TEXTURE_2D);
+        glColor3f(0.90f, 0.70f, 0.50f);
+    }
 
-    glPushMatrix();
-    glScalef(rx, rz, rz);
-    gluSphere(q, 1.0, 24, 16);
-    glPopMatrix();
+    void setGold()
+    {
+        glDisable(GL_TEXTURE_2D);
+        glColor3f(0.85f, 0.65f, 0.15f);
+    }
 
-    gluDeleteQuadric(q);
-}
+    void useShirtFabric(GLuint texture)
+    {
+        if (texture)
+        {
+            glEnable(GL_TEXTURE_2D);
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+            glColor3f(1, 1, 1);
+        }
+        else
+        {
+            glDisable(GL_TEXTURE_2D);
+            glColor3f(0.75f, 0.10f, 0.10f);
+        }
+    }
 
-// Gold cloud-like pattern on the tank top (upper torso frame).
-// zSign = -1 back, +1 front. Sits on the surface at the given x.
-static void drawMotif(float x, float zSign)
-{
-    const float globalY = 2.5f;                 // profile height of the motif
-    float rx = profileRX(globalY);
-    float rz = profileRZ(globalY);
+    void drawFrustum(float height,
+        float rx0, float rz0,
+        float rx1, float rz1,
+        float textureBottom, float textureTop)
+    {
+        glBegin(GL_QUAD_STRIP);
 
-    GLUquadric* q = gluNewQuadric();
-    setGold();
+        for (int i = 0; i <= SEGMENTS; ++i)
+        {
+            float u = static_cast<float>(i) / SEGMENTS;
+            float angle = 2.0f * PI * u;
+            float x = std::cos(angle);
+            float z = std::sin(angle);
 
-    // big cloud
-    float k = 1.0f - (x / rx) * (x / rx);
-    float z = zSign * rz * sqrtf(k > 0 ? k : 0);
+            glNormal3f(x / rx1, 0, z / rz1);
+            glTexCoord2f(u, textureTop);
+            glVertex3f(rx1 * x, height, rz1 * z);
 
-    glPushMatrix();
-    glTranslatef(x, 0.50f, z);
-    glScalef(0.30f, 0.17f, 0.06f);
-    gluSphere(q, 1.0, 16, 12);
-    glPopMatrix();
+            glNormal3f(x / rx0, 0, z / rz0);
+            glTexCoord2f(u, textureBottom);
+            glVertex3f(rx0 * x, 0, rz0 * z);
+        }
 
-    // small cloud
-    float x2 = x * 1.3f;
-    float k2 = 1.0f - (x2 / rx) * (x2 / rx);
-    float z2 = zSign * rz * sqrtf(k2 > 0 ? k2 : 0);
+        glEnd();
+    }
 
-    glPushMatrix();
-    glTranslatef(x2, 0.32f, z2);
-    glScalef(0.18f, 0.10f, 0.06f);
-    gluSphere(q, 1.0, 14, 10);
-    glPopMatrix();
+    void drawSection(float yStart, float yEnd)
+    {
+        // The shirt spans profile heights 1 to 3.
+        // Both shirt sections use matching texture coordinates at height 2.
+        drawFrustum(
+            yEnd - yStart,
+            profileRX(yStart), profileRZ(yStart),
+            profileRX(yEnd), profileRZ(yEnd),
+            (yStart - 1.0f) * 0.5f,
+            (yEnd - 1.0f) * 0.5f
+        );
+    }
 
-    gluDeleteQuadric(q);
+    void drawBand(float yStart, float yEnd, float localY, float scale)
+    {
+        glPushMatrix();
+        glTranslatef(0, localY, 0);
+
+        drawFrustum(
+            yEnd - yStart,
+            profileRX(yStart) * scale, profileRZ(yStart) * scale,
+            profileRX(yEnd) * scale, profileRZ(yEnd) * scale,
+            0.0f, 1.0f
+        );
+
+        glPopMatrix();
+    }
+
+    void drawCap(float rx, float rz, float y, float normalY)
+    {
+        glNormal3f(0, normalY, 0);
+
+        glBegin(GL_TRIANGLE_FAN);
+        glTexCoord2f(0.5f, 0.5f);
+        glVertex3f(0, y, 0);
+
+        for (int i = 0; i <= SEGMENTS; ++i)
+        {
+            float angle = -normalY * 2.0f * PI * i / SEGMENTS;
+            float x = std::cos(angle);
+            float z = std::sin(angle);
+
+            glTexCoord2f(0.5f + 0.5f * x, 0.5f + 0.5f * z);
+            glVertex3f(rx * x, y, rz * z);
+        }
+
+        glEnd();
+    }
+
+    void drawJoint(GLUquadric* quad, float rx, float rz)
+    {
+        glPushMatrix();
+        glScalef(rx, rz, rz);
+        glRotatef(-90.0f, 1, 0, 0);
+        gluSphere(quad, 1.0, 24, 16);
+        glPopMatrix();
+    }
+
+    void drawMotif(GLUquadric* quad, float x, float zSign)
+    {
+        const float rx = profileRX(2.5f);
+        const float rz = profileRZ(2.5f);
+
+        float k = 1.0f - (x / rx) * (x / rx);
+        float z = zSign * rz * std::sqrt(k > 0.0f ? k : 0.0f);
+
+        setGold();
+
+        glPushMatrix();
+        glTranslatef(x, 0.50f, z);
+        glScalef(0.30f, 0.17f, 0.06f);
+        gluSphere(quad, 1.0, 16, 12);
+        glPopMatrix();
+
+        float x2 = x * 1.3f;
+        float k2 = 1.0f - (x2 / rx) * (x2 / rx);
+        float z2 = zSign * rz * std::sqrt(k2 > 0.0f ? k2 : 0.0f);
+
+        glPushMatrix();
+        glTranslatef(x2, 0.32f, z2);
+        glScalef(0.18f, 0.10f, 0.06f);
+        gluSphere(quad, 1.0, 14, 10);
+        glPopMatrix();
+    }
 }
 
 void drawTorso(float lowerBend, float midBend, float upperBend,
     void (*drawUpperBody)())
 {
+    GLUquadric* quad = gluNewQuadric();
+    if (!quad)
+        return;
+
+    gluQuadricTexture(quad, GL_TRUE);
+    gluQuadricNormals(quad, GLU_SMOOTH);
+
+    const GLuint shirtTexture = getPantsFabricTexture();
+
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT);
     glPushMatrix();
 
-    // ================= Part 1: LOWER torso = bare waist (skin) =================
-    glRotatef(lowerBend, 1, 0, 0);          // hinge at the hip
+    // Lower torso and waistband
+    glRotatef(lowerBend, 1, 0, 0);
 
     setSkin();
     drawSection(0.0f, 1.0f);
 
-    // pants waistband (red) at the bottom
-    setPants();
+    glColor3f(0.55f, 0.05f, 0.05f);
     drawBand(0.0f, 0.18f, 0.0f, 1.04f);
-    drawCap(profileRX(0.0f) * 1.04f, profileRZ(0.0f) * 1.04f, 0.0f);
+    drawCap(profileRX(0.0f) * 1.04f,
+        profileRZ(0.0f) * 1.04f, 0.0f, -1.0f);
 
-    // ---- Joint 1 (skin, between waist and crop top) ----
     glTranslatef(0, 1.0f, 0);
     setSkin();
-    drawJoint(profileRX(1.0f), profileRZ(1.0f));
+    drawJoint(quad, profileRX(1.0f), profileRZ(1.0f));
 
-    // ================= Part 2: MID torso = cropped tank top (lower half) =================
+    // Lower half of the shirt
     glRotatef(midBend, 1, 0, 0);
-
-    setTopMid();
+    useShirtFabric(shirtTexture);
     drawSection(1.0f, 2.0f);
 
-    // gold hem along the crop edge
     setGold();
     drawBand(1.0f, 1.1f, 0.0f, 1.04f);
 
-    // ---- Joint 2 (red) ----
+    // Fabric-covered joint between the two shirt sections
     glTranslatef(0, 1.0f, 0);
-    setTopMid();
-    drawJoint(profileRX(2.0f), profileRZ(2.0f));
+    useShirtFabric(shirtTexture);
+    drawJoint(quad, profileRX(2.0f), profileRZ(2.0f));
 
-    // ================= Part 3: UPPER torso = cropped tank top (chest / shoulders) =================
+    // Upper half of the shirt
     glRotatef(upperBend, 1, 0, 0);
-
-    setTopUp();
     drawSection(2.0f, 3.0f);
-    drawCap(profileRX(3.0f), profileRZ(3.0f), 1.0f);
+    drawCap(profileRX(3.0f), profileRZ(3.0f), 1.0f, 1.0f);
 
-    // gold trim along the neckline / top edge
+    // Gold neckline and cloud decorations
     setGold();
     drawBand(2.9f, 3.0f, 0.9f, 1.03f);
 
-    // gold cloud patterns: back and front
-    drawMotif(-0.5f, -1.0f);
-    drawMotif(0.5f, -1.0f);
-    drawMotif(-0.5f, 1.0f);
-    drawMotif(0.5f, 1.0f);
+    drawMotif(quad, -0.5f, -1.0f);
+    drawMotif(quad, 0.5f, -1.0f);
+    drawMotif(quad, -0.5f, 1.0f);
+    drawMotif(quad, 0.5f, 1.0f);
 
-    // Everything attached to the upper body (arms...) inherits all 3 bends
     if (drawUpperBody)
         drawUpperBody();
 
     glPopMatrix();
+    glPopAttrib();
+
+    gluDeleteQuadric(quad);
 }

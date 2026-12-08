@@ -141,7 +141,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\..\Downloads\ass\ass\ass\FabricPixels.cpp" />
+    <ClCompile Include="..\..\..\..\Downloads\FabricPixels.cpp" />
     <ClCompile Include="Arms.cpp" />
     <ClCompile Include="drawLegs.cpp" />
     <ClCompile Include="Fire.cpp" />
