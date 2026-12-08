@@ -8,10 +8,6 @@
 extern const int pantsWidth, pantsHeight, ringWidth, ringHeight;
 extern const unsigned char pantsPixels[], ringPixels[];
 
-#pragma comment(lib, "OpenGL32.lib")
-#pragma comment(lib, "Glu32.lib")
-
-const char WINDOW_TITLE[] = "Nezha - Foot Fire";
 GLUquadric* quad = nullptr;
 GLuint pantsTexture = 0;
 GLuint ringTexture = 0;
@@ -156,116 +152,26 @@ void display(float time)
     drawLeg(0.90f, time + 0.4f);
 }
 
-LRESULT CALLBACK WindowProcedure(HWND window, UINT msg, WPARAM key, LPARAM data)
-{
-    switch (msg)
-    {
-    case WM_SIZE:
-        if (wglGetCurrentContext())
-            resizeView(LOWORD(data), HIWORD(data));
-        return 0;
-    case WM_KEYDOWN:
-        if (key == VK_LEFT)  rotation -= 5.0f;
-        if (key == VK_RIGHT) rotation += 5.0f;
-        if (key == VK_ESCAPE) running = false;
-        return 0;
-    case WM_CLOSE:
-        running = false;
-        return 0;
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcA(window, msg, key, data);
-}
-
-bool setPixelFormat(HDC dc)
-{
-    PIXELFORMATDESCRIPTOR pfd = {};
-    pfd.nSize = sizeof(pfd);
-    pfd.nVersion = 1;
-    pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
-    pfd.iPixelType = PFD_TYPE_RGBA;
-    pfd.cColorBits = 32;
-    pfd.cDepthBits = 24;
-    pfd.iLayerType = PFD_MAIN_PLANE;
-    int format = ChoosePixelFormat(dc, &pfd);
-    return format && SetPixelFormat(dc, format, &pfd);
-}
-
-int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show)
-{
-    WNDCLASSA wc = {};
-    wc.style = CS_OWNDC;
-    wc.lpfnWndProc = WindowProcedure;
-    wc.hInstance = instance;
-    wc.lpszClassName = WINDOW_TITLE;
-    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    if (!RegisterClassA(&wc)) return 1;
-
-    HWND window = CreateWindowA(WINDOW_TITLE, WINDOW_TITLE, WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT, CW_USEDEFAULT, 800, 600, nullptr, nullptr, instance, nullptr);
-    if (!window) return 1;
-
-    HDC dc = GetDC(window);
-    HGLRC context = nullptr;
-    if (dc && setPixelFormat(dc))
-        context = wglCreateContext(dc);
-    if (context && wglMakeCurrent(dc, context))
-        quad = gluNewQuadric();
-
-    int result = 0;
-    if (quad && createTexture(pantsTexture, pantsWidth, pantsHeight, pantsPixels)
-        && createTexture(ringTexture, ringWidth, ringHeight, ringPixels))
-    {
-        gluQuadricTexture(quad, GL_TRUE); // GLU generates texture coordinates.
-        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-        glEnable(GL_DEPTH_TEST);
-        glShadeModel(GL_SMOOTH);
-        glClearColor(0.85f, 0.85f, 0.85f, 1.0f);
-
-        RECT rect = {};
-        GetClientRect(window, &rect);
-        resizeView(rect.right, rect.bottom);
-        ShowWindow(window, show);
-
-        using Clock = std::chrono::steady_clock;
-        auto start = Clock::now();
-        MSG msg = {};
-        while (running)
-        {
-            while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))
-            {
-                if (msg.message == WM_QUIT) running = false;
-                TranslateMessage(&msg);
-                DispatchMessageA(&msg);
-            }
-            if (!running) break;
-            if (IsIconic(window))
-            {
-                WaitMessage();
-                continue;
-            }
-            float time = std::chrono::duration<float>(Clock::now() - start).count();
-            display(time);
-            SwapBuffers(dc);
-            Sleep(10);
-        }
-
-    }
-    else
-    {
-        MessageBoxA(window, "Could not initialize OpenGL or the fabric textures.", WINDOW_TITLE, MB_OK);
-        result = 1;
-    }
-
-    if (pantsTexture) glDeleteTextures(1, &pantsTexture);
-    if (ringTexture) glDeleteTextures(1, &ringTexture);
-    if (quad) gluDeleteQuadric(quad);
-    wglMakeCurrent(nullptr, nullptr);
-    if (context) wglDeleteContext(context);
-    if (dc) ReleaseDC(window, dc);
-    DestroyWindow(window);
-    UnregisterClassA(WINDOW_TITLE, instance);
-    return result;
-}
+//LRESULT CALLBACK WindowProcedure(HWND window, UINT msg, WPARAM key, LPARAM data)
+//{
+//    switch (msg)
+//    {
+//    case WM_SIZE:
+//        if (wglGetCurrentContext())
+//            resizeView(LOWORD(data), HIWORD(data));
+//        return 0;
+//    case WM_KEYDOWN:
+//        if (key == VK_LEFT)  rotation -= 5.0f;
+//        if (key == VK_RIGHT) rotation += 5.0f;
+//        if (key == VK_ESCAPE) running = false;
+//        return 0;
+//    case WM_CLOSE:
+//        running = false;
+//        return 0;
+//    case WM_DESTROY:
+//        PostQuitMessage(0);
+//        return 0;
+//    }
+//    return DefWindowProcA(window, msg, key, data);
+//}
+//

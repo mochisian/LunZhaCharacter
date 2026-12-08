@@ -143,6 +143,8 @@
   <ItemGroup>
     <ClCompile Include="..\..\..\..\Downloads\ass\ass\ass\FabricPixels.cpp" />
     <ClCompile Include="Arms.cpp" />
+    <ClCompile Include="drawLegs.cpp" />
+    <ClCompile Include="Fire.cpp" />
     <ClCompile Include="Hair.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Spear.cpp" />
@@ -151,6 +153,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Arms.h" />
+    <ClInclude Include="drawLegs.h" />
+    <ClInclude Include="Fire.h" />
     <ClInclude Include="Spear.h" />
     <ClInclude Include="Tyre.h" />
     <ClInclude Include="Torso.h" />

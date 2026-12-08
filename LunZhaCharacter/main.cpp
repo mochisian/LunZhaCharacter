@@ -5,6 +5,8 @@
 #include "Arms.h"
 #include "Tyre.h"
 #include "Spear.h"
+#include "drawLegs.h"
+#include "Fire.h"
 
 #pragma comment (lib, "OpenGL32.lib")
 #pragma comment (lib, "GLU32.lib")
@@ -22,6 +24,9 @@ float rightShoulder = 0.0f;
 
 float leftElbow = 0.0f;
 float rightElbow = 0.0f;
+
+float rotation = 0.0f; 
+bool running = true;
 
 LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
@@ -85,6 +90,18 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
 			leftShoulder = rightShoulder = 0;
 			leftElbow = rightElbow = 0;
 		}
+		if (wParam == 'T')
+			rotation -= 5.0f;
+
+		if (wParam == 'G')
+			rotation += 5.0f;
+
+		if(wParam == 'B')
+			running = false;
+
+		if(wParam == 'Y')
+			running = false;
+			return 0;	
 
 		break;
 	}
@@ -177,6 +194,8 @@ void display()
 	glTranslatef(-2.6f, 0.2f, 1.2f);   
 	drawSpear();
 	glPopMatrix();
+
+	drawLegs(1.0f);
 
 	//--------------------------------
 	//	End of OpenGL drawing
