@@ -148,6 +148,7 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="RollingAnimation.cpp" />
     <ClCompile Include="Spear.cpp" />
+    <ClCompile Include="SpearAnimation.cpp" />
     <ClCompile Include="Torso.cpp" />
     <ClCompile Include="Tyre.cpp" />
   </ItemGroup>
@@ -157,6 +158,7 @@
     <ClInclude Include="Fire.h" />
     <ClInclude Include="RollingAnimation.h" />
     <ClInclude Include="Spear.h" />
+    <ClInclude Include="SpearAnimation.h" />
     <ClInclude Include="Tyre.h" />
     <ClInclude Include="Torso.h" />
   </ItemGroup>

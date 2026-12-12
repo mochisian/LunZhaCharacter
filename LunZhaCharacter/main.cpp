@@ -10,6 +10,8 @@
 #include "Tyre.h"
 #include "RollingAnimation.h"
 #include "drawLegs.h"
+#include "SpearAnimation.h"
+#include "Spear.h"
 
 #pragma comment(lib, "OpenGL32.lib")
 #pragma comment(lib, "GLU32.lib")
@@ -76,6 +78,7 @@ namespace
     void resetPose()
     {
         RollingAnimation::reset();
+        SpearAnimation::reset();
         rotation = 0;
         rotateX = 18;
         rotateY = 68;
@@ -86,17 +89,39 @@ namespace
 
     void drawUpperBody()
     {
+        float strike = SpearAnimation::getAttackProgress();
+
+        float finalLeftShoulder = RollingAnimation::blend(leftShoulder, 55) - TOTAL_BEND - strike * 90.0f;
+        float finalLeftElbow = RollingAnimation::blend(leftElbow, 96) + strike * 45.0f;
+
+        float finalRightShoulder = RollingAnimation::blend(rightShoulder, 55) - TOTAL_BEND;
+        float finalRightElbow = RollingAnimation::blend(rightElbow, 96);
+
         glPushMatrix();
         glTranslatef(0, SHOULDER_Y, 0);
         glScalef(1, 1 / torsoScale, 1 / torsoScale);
         glTranslatef(0, -SHOULDER_Y, 0);
-        drawLeftArm(RollingAnimation::blend(leftShoulder, 55) - TOTAL_BEND, RollingAnimation::blend(leftElbow, 96));
-        drawRightArm(RollingAnimation::blend(rightShoulder, 55) - TOTAL_BEND, RollingAnimation::blend(rightElbow, 96));
+        //drawLeftArm(RollingAnimation::blend(leftShoulder, 55) - TOTAL_BEND, RollingAnimation::blend(leftElbow, 96));
+        drawLeftArm(finalLeftShoulder, finalLeftElbow);
+        drawRightArm(finalRightShoulder, finalRightElbow);
         glPopMatrix();
     }
 
     void drawCharacter(float seconds)
     {
+        SpearAnimation::update(seconds);
+        //float strike = SpearAnimation::getAttackProgress();
+
+        //float attackLowerBend = LOWER_BEND + strike * 12.0f;
+        //float attackUpperBend = UPPER_BEND + strike * 6.0f;
+        //float torsoTwistY = -strike * 18.0f;
+
+        //glPushMatrix();
+        //glRotatef(torsoTwistY, 0.0f, 1.0f, 0.0f); // Twist upper body into the strike
+        //glScalef(1, torsoScale, torsoScale);
+        //drawTorso(attackLowerBend, MID_BEND, attackUpperBend, drawUpperBody);
+        //glPopMatrix();
+
         glPushMatrix();
         glScalef(1, torsoScale, torsoScale);
         drawTorso(LOWER_BEND, MID_BEND, UPPER_BEND, drawUpperBody);
@@ -115,6 +140,12 @@ namespace
         glTranslatef(0, -rimRadius, 0);
         drawTyre();
         glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(-1.75f, -0.35f, 0.25f); 
+        drawSpear();
+        glPopMatrix();
+        
     }
 
     void drawModel(float seconds)
@@ -346,6 +377,7 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM d
             if (pan) scene.panY -= 0.25f;
             else rotateX = limit(rotateX + 5, 3, 88);
             break;
+     
         case 'Q': leftShoulder += 5; break;
         case 'A': leftShoulder -= 5; break;
         case 'E': rightShoulder += 5; break;
@@ -356,6 +388,7 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM d
         case 'V': rightElbow -= 5; break;
         case 'T': rotation -= 5; break;
         case 'G': rotation += 5; break;
+        case 'P': SpearAnimation::triggerAttack(); break;
         }
         updateTitle(window);
     }

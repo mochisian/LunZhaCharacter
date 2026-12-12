@@ -116,7 +116,7 @@ namespace RollingAnimation
         // leave the prop at its starting position
         glPushMatrix();
         glTranslatef(-2.6f, 0.2f, 1.2f - centreZ);
-        drawSpear();
+        //drawSpear();
         glPopMatrix();
     }
 }

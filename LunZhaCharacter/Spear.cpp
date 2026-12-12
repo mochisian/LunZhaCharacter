@@ -1,4 +1,5 @@
 #include "Spear.h"
+#include "SpearAnimation.h"
 
 static Spear* g_spearInstance = nullptr;
 
@@ -85,10 +86,13 @@ void Spear::draw() {
     gluQuadricDrawStyle(quad, GLU_FILL);
     gluQuadricNormals(quad, GLU_SMOOTH);
 
+    glPushMatrix();
+    SpearAnimation::applyTransform(); 
     drawShaft();
     drawCollarAndTassel();
     drawFlameBlade();
     drawButtCap();
+    glPopMatrix();
 }
 
 void drawSpear() {
