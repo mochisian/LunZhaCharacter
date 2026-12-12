@@ -39,7 +39,7 @@
     <ClCompile Include="drawLegs.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Downloads\FabricPixels.cpp">
+    <ClCompile Include="RollingAnimation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -62,5 +62,16 @@
     <ClInclude Include="drawLegs.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="RollingAnimation.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\..\..\..\Downloads\GoldCuff.bmp">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="..\..\..\..\Downloads\Nezha.bmp">
+      <Filter>Resource Files</Filter>
+    </Image>
   </ItemGroup>
 </Project>

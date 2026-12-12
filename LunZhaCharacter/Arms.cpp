@@ -1,209 +1,220 @@
+extern bool showFire;
 #include <Windows.h>
 #include <GL/gl.h>
 #include <GL/glu.h>
 #include <cmath>
 #include "Arms.h"
-#include "Torso.h"
 #include "Fire.h"
+#include "Torso.h"      // shoulder_y
 
-namespace
+static const float PI = 3.14159265f;
+
+static void setSkin() { glColor3f(0.90f, 0.70f, 0.50f); }
+static void setGold() { glColor3f(0.85f, 0.65f, 0.15f); }
+static void setRed() { glColor3f(0.70f, 0.10f, 0.10f); }
+
+// torus around the z axis (major radius r, tube radius r)
+static void drawTorusZ(float R, float r)
 {
-    constexpr float PI = 3.14159265f;
-    constexpr float UPPER_ARM_LENGTH = 1.75f;
-    constexpr float FOREARM_LENGTH = 1.48f;
-    constexpr float BRACELET_LENGTH = 0.28f;
+    const int MAJOR = 28, MINOR = 10;
 
-    void setSkin()
+    for (int i = 0; i < MAJOR; i++)
     {
-        glColor3f(0.90f, 0.70f, 0.50f);
-    }
+        float t0 = 2.0f * PI * i / MAJOR;
+        float t1 = 2.0f * PI * (i + 1) / MAJOR;
 
-    void setGold()
-    {
-        glColor3f(0.85f, 0.65f, 0.15f);
-    }
-
-    void drawTorusZ(float ringRadius, float tubeRadius)
-    {
-        constexpr int ringSegments = 28;
-        constexpr int tubeSegments = 10;
-
-        for (int i = 0; i < ringSegments; ++i)
+        glBegin(GL_QUAD_STRIP);
+        for (int j = 0; j <= MINOR; j++)
         {
-            float a0 = 2.0f * PI * i / ringSegments;
-            float a1 = 2.0f * PI * (i + 1) / ringSegments;
+            float p = 2.0f * PI * j / MINOR;
+            float rr = R + r * cosf(p);
+            float z = r * sinf(p);
 
-            glBegin(GL_QUAD_STRIP);
-
-            for (int j = 0; j <= tubeSegments; ++j)
-            {
-                float angle = 2.0f * PI * j / tubeSegments;
-                float outward = std::cos(angle);
-                float normalZ = std::sin(angle);
-                float radius = ringRadius + tubeRadius * outward;
-                float z = tubeRadius * normalZ;
-
-                glNormal3f(outward * std::cos(a0),
-                    outward * std::sin(a0), normalZ);
-                glVertex3f(radius * std::cos(a0), radius * std::sin(a0), z);
-
-                glNormal3f(outward * std::cos(a1),
-                    outward * std::sin(a1), normalZ);
-                glVertex3f(radius * std::cos(a1), radius * std::sin(a1), z);
-            }
-
-            glEnd();
+            glNormal3f(cosf(p) * cosf(t0), cosf(p) * sinf(t0), sinf(p));
+            glVertex3f(rr * cosf(t0), rr * sinf(t0), z);
+            glNormal3f(cosf(p) * cosf(t1), cosf(p) * sinf(t1), sinf(p));
+            glVertex3f(rr * cosf(t1), rr * sinf(t1), z);
         }
-    }
-
-    void drawLimb(GLUquadric* quad, float startRadius,
-        float endRadius, float length)
-    {
-        glPushMatrix();
-        glRotatef(90.0f, 1, 0, 0);
-        gluCylinder(quad, startRadius, endRadius, length, 20, 4);
-        glPopMatrix();
-    }
-
-    void drawFinger(GLUquadric* quad, float length, float radius,
-        float curlAngle, float inward)
-    {
-        float segmentLength = length / 3.0f;
-
-        glPushMatrix();
-        for (int joint = 0; joint < 3; ++joint)
-        {
-            gluSphere(quad, radius, 10, 8);
-            glRotatef(inward * curlAngle, 0, 0, 1);
-            drawLimb(quad, radius, radius * 0.85f, segmentLength);
-            glTranslatef(0, -segmentLength, 0);
-            radius *= 0.85f;
-        }
-
-        gluSphere(quad, radius, 10, 8);
-        glPopMatrix();
+        glEnd();
     }
 }
 
+// tapered cylinder hanging down the -y axis
+static void drawLimb(GLUquadric* q, float r0, float r1, float len)
+{
+    glPushMatrix();
+    glRotatef(90, 1, 0, 0);
+    gluCylinder(q, r0, r1, len, 20, 4);
+    glPopMatrix();
+}
+
+// gold ring around the upper arm (flat band, axis = y)
+static void drawArmlet()
+{
+    glPushMatrix();
+    glRotatef(90, 1, 0, 0);
+    glScalef(1.0f, 1.0f, 1.8f);     // stretch along the arm -> flat band
+    drawTorusZ(0.29f, 0.045f);
+    glPopMatrix();
+}
+
+// red wrist guard with gold edges. starts at the origin and runs 0.3 down -y.
 void drawBracelet()
 {
-    GLUquadric* quad = gluNewQuadric();
-    if (!quad)
-        return;
+    GLUquadric* q = gluNewQuadric();
 
     glPushMatrix();
-    glRotatef(90.0f, 1, 0, 0);
+    glRotatef(90, 1, 0, 0);
 
-    glColor3f(0.70f, 0.10f, 0.10f);
-    gluCylinder(quad, 0.215, 0.19, BRACELET_LENGTH, 20, 1);
+    setRed();
+    gluCylinder(q, 0.215, 0.19, 0.28, 20, 1);
 
     setGold();
-    drawTorusZ(0.215f, 0.025f);
-    glTranslatef(0, 0, BRACELET_LENGTH);
-    drawTorusZ(0.19f, 0.025f);
+    drawTorusZ(0.215f, 0.025f);          // upper edge
+    glTranslatef(0, 0, 0.28f);
+    drawTorusZ(0.19f, 0.025f);          // lower edge
 
     glPopMatrix();
-    gluDeleteQuadric(quad);
+
+    gluDeleteQuadric(q);
 }
 
+// one finger hanging down -y: 3 phalanges, each joint curls a little towards 'dir' (+-1 in x)
+static void drawFinger(GLUquadric* q, float length, float radius, float curl, float dir)
+{
+    float seg = length / 3.0f;
+    float r = radius;
+
+    glPushMatrix();
+    for (int k = 0; k < 3; k++)
+    {
+        gluSphere(q, r, 10, 8);                     // knuckle
+        glRotatef(dir * curl, 0, 0, 1);             // curl at this joint
+
+        glPushMatrix();
+        glRotatef(90, 1, 0, 0);
+        gluCylinder(q, r, r * 0.85f, seg, 10, 1);   // phalanx
+        glPopMatrix();
+
+        glTranslatef(0, -seg, 0);
+        r *= 0.85f;
+    }
+    gluSphere(q, r, 10, 8);                         // fingertip
+    glPopMatrix();
+}
+
+// hand, origin = wrist, fingers hang down -y.
+// palm faces the body, thumb points forward (+z).
 void drawHand(float side)
 {
-    GLUquadric* quad = gluNewQuadric();
-    if (!quad)
-        return;
+    GLUquadric* q = gluNewQuadric();
+    float m = -side;                // direction towards the body (x)
 
-    float inward = -side;
     setSkin();
 
     glPushMatrix();
     glRotatef(side * 24.0f, 0, 1, 0);
     glScalef(0.95f, 0.75f, 0.95f);
 
+    // a flattened palm overlaps the wrist and the four finger roots.
     glPushMatrix();
     glTranslatef(0, -0.18f, 0);
     glScalef(0.16f, 0.31f, 0.27f);
-    gluSphere(quad, 1.0, 20, 16);
+    gluSphere(q, 1.0, 20, 16);
     glPopMatrix();
 
     const float fingerZ[] = { 0.165f, 0.055f, -0.055f, -0.165f };
-    const float lengths[] = { 0.33f, 0.37f, 0.34f, 0.27f };
-
+    const float length[] = { 0.33f, 0.37f, 0.34f, 0.27f };
     for (int i = 0; i < 4; ++i)
     {
         glPushMatrix();
         glTranslatef(0, -0.37f, fingerZ[i]);
-        drawFinger(quad, lengths[i], 0.058f, 23.0f, inward);
+        drawFinger(q, length[i], 0.058f, 23.0f, m);
         glPopMatrix();
     }
 
     glPushMatrix();
-    glTranslatef(inward * 0.065f, -0.17f, 0.195f);
+    glTranslatef(m * 0.065f, -0.17f, 0.195f);
     glRotatef(-32.0f, 1, 0, 0);
-    drawFinger(quad, 0.26f, 0.073f, 19.0f, inward);
+    drawFinger(q, 0.26f, 0.073f, 19.0f, m);
+    glPopMatrix();
     glPopMatrix();
 
-    glPopMatrix();
-    gluDeleteQuadric(quad);
+    gluDeleteQuadric(q);
 }
 
-void drawArm(float shoulderAngle, float elbowAngle, float side)
+void drawArm(float shoulderAngle,
+    float elbowAngle,
+    float side)
 {
-    GLUquadric* quad = gluNewQuadric();
-    if (!quad)
-        return;
+    GLUquadric* q = gluNewQuadric();
 
     glPushMatrix();
+
+    // ---- shoulder ----
     glRotatef(shoulderAngle, 1, 0, 0);
 
     setSkin();
     glPushMatrix();
-    glScalef(1.0f, 1.06f, 1.0f);
-    gluSphere(quad, 0.35, 20, 20);
+    glScalef(1.0f, 1.1f, 1.0f);
+    gluSphere(q, 0.35, 20, 20);
     glPopMatrix();
 
-    drawLimb(quad, 0.30f, 0.245f, UPPER_ARM_LENGTH);
+    // ---- upper arm (1.75 long) ----
+    drawLimb(q, 0.30f, 0.245f, 1.75f);
 
+    // gold armlet on the upper arm
     setGold();
     glPushMatrix();
-    glTranslatef(0, -UPPER_ARM_LENGTH * 0.40f, 0);
-    glRotatef(90.0f, 1, 0, 0);
-    glScalef(1.0f, 1.0f, 1.65f);
-    drawTorusZ(0.29f, 0.045f);
+    glTranslatef(0, -0.8f, 0);
+    drawArmlet();
     glPopMatrix();
 
+    // ---- elbow ----
     setSkin();
-    glTranslatef(0, -UPPER_ARM_LENGTH, 0);
-    glRotatef(-elbowAngle, 1, 0, 0);
-    gluSphere(quad, 0.245, 20, 20);
-    drawLimb(quad, 0.245f, 0.165f, FOREARM_LENGTH);
+    glTranslatef(0, -1.75f, 0);
+    glRotatef(-elbowAngle, 1, 0, 0);    // positive key = elbow bends forward
+    gluSphere(q, 0.245, 20, 20);
 
-    // Both the bracelet and its fire follow the wrist.
+    // ---- lower arm (1.48 long) ----
+    drawLimb(q, 0.245f, 0.165f, 1.48f);
+
+    // wrist guard
     glPushMatrix();
-    glTranslatef(0, -FOREARM_LENGTH + BRACELET_LENGTH + 0.04f, 0);
+    glTranslatef(0, -1.16f, 0);
     drawBracelet();
     glScalef(0.95f, 1.45f, 0.95f);
-    drawWristFire(side);
+    if (showFire) drawWristFire(side);
     glPopMatrix();
 
-    glTranslatef(0, -FOREARM_LENGTH, 0);
+    // ---- hand + fingers ----
+    glTranslatef(0, -1.48f, 0);
     drawHand(side);
 
     glPopMatrix();
-    gluDeleteQuadric(quad);
+
+    gluDeleteQuadric(q);
 }
 
-void drawLeftArm(float shoulderAngle, float elbowAngle)
+// called from inside the upper torso's frame (see drawtorso)
+void drawLeftArm(float shoulderAngle,
+    float elbowAngle)
 {
     glPushMatrix();
+
     glTranslatef(-1.45f, SHOULDER_Y, 0);
     drawArm(shoulderAngle, elbowAngle, -1.0f);
+
     glPopMatrix();
 }
 
-void drawRightArm(float shoulderAngle, float elbowAngle)
+void drawRightArm(float shoulderAngle,
+    float elbowAngle)
 {
     glPushMatrix();
+
     glTranslatef(1.45f, SHOULDER_Y, 0);
     drawArm(shoulderAngle, elbowAngle, 1.0f);
+
     glPopMatrix();
 }

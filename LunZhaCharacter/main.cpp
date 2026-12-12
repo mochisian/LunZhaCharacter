@@ -1,264 +1,446 @@
+#include <algorithm>
+#include <cstdio>
 #include <Windows.h>
 #include <gl/GL.h>
 #include <gl/GLU.h>
 #include <chrono>
 #include <cmath>
-
 #include "Torso.h"
 #include "Arms.h"
 #include "Tyre.h"
-#include "Spear.h"
+#include "RollingAnimation.h"
 #include "drawLegs.h"
 
 #pragma comment(lib, "OpenGL32.lib")
 #pragma comment(lib, "GLU32.lib")
 
-#define WINDOW_TITLE "LunZha Character"
-
-constexpr float PI = 3.14159265f;
-constexpr float START_ROTATE_Y = 90.0f;
-constexpr float TORSO_SCALE = 0.82f;
-constexpr float LEG_LENGTH_SCALE = 1.18f;
-constexpr float HIP_Y = 0.12f;
-
-// These dimensions match the gold ring in Tyre.cpp.
-constexpr float RING_MIDDLE_RADIUS = 2.15f - 0.38f * 0.5f;
-constexpr float LOWER_RING_Y = -1.75f;
-constexpr float LOWER_RING_Z = 0.0f;
-
-float rotateX = 0.0f;
-float rotateY = START_ROTATE_Y;
-float leftShoulder = 0.0f;
-float rightShoulder = 0.0f;
-float leftElbow = 0.0f;
-float rightElbow = 0.0f;
-
 float rotation = 0.0f;
-bool running = true;
+bool showFire = true;
 
-LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg,
-    WPARAM wParam, LPARAM lParam)
+namespace
 {
-    switch (msg)
+    constexpr float pi = 3.14159265f;
+    constexpr float torsoScale = 0.82f;
+    constexpr float rimRadius = 1.96f;
+    float rotateX = 18, rotateY = 68;
+    float leftShoulder = 0, rightShoulder = 0;
+    float leftElbow = 0, rightElbow = 0;
+    constexpr float floorY = -4.10f;
+
+    struct Light
+    {
+        GLfloat position[4];
+        GLfloat colour[4];
+        float opacity;
+        bool enabled;
+    };
+
+    struct Scene
+    {
+        int view = 1;
+        float panX = 0, panY = 0, distance = 19, zoom = 1, bank = 0;
+        int selected = 0;
+        bool shadows = true;
+        Light lights[2] = {
+            { { -8, 12, 7, 1 },{ 0.95f, 0.79f, 0.59f, 1 }, 0.54f, true },
+            { { 3, 14, -6, 1 },{ 0.38f, 0.61f, 0.85f, 1 }, 0.34f, true }
+        };
+    };
+
+    Scene scene;
+    float limit(float value, float low, float high)
+    {
+        return (std::max)(low, (std::min)(high, value));
+    }
+
+    struct Centre { float y, z; };
+
+    Centre ringCentre()
+    {
+        const float bends[] = { LOWER_BEND, LOWER_BEND + MID_BEND, TOTAL_BEND };
+        float y = 0, z = 0;
+        for (float angle : bends)
+        {
+            y += torsoScale * std::cos(angle * pi / 180);
+            z += torsoScale * std::sin(angle * pi / 180);
+        }
+        const float lowerY = -1.75f;
+        const float dy = y - lowerY;
+        const float lengthSquared = dy * dy + z * z;
+        const float offset = std::sqrt(rimRadius * rimRadius / lengthSquared - 0.25f);
+        return { (y + lowerY) * 0.5f + offset * z, z * 0.5f - offset * dy };
+    }
+
+    const Centre centre = ringCentre();
+
+    void resetPose()
+    {
+        RollingAnimation::reset();
+        rotation = 0;
+        rotateX = 18;
+        rotateY = 68;
+        scene = Scene();
+        showFire = true;
+        leftShoulder = rightShoulder = leftElbow = rightElbow = 0;
+    }
+
+    void drawUpperBody()
+    {
+        glPushMatrix();
+        glTranslatef(0, SHOULDER_Y, 0);
+        glScalef(1, 1 / torsoScale, 1 / torsoScale);
+        glTranslatef(0, -SHOULDER_Y, 0);
+        drawLeftArm(RollingAnimation::blend(leftShoulder, 55) - TOTAL_BEND, RollingAnimation::blend(leftElbow, 96));
+        drawRightArm(RollingAnimation::blend(rightShoulder, 55) - TOTAL_BEND, RollingAnimation::blend(rightElbow, 96));
+        glPopMatrix();
+    }
+
+    void drawCharacter(float seconds)
+    {
+        glPushMatrix();
+        glScalef(1, torsoScale, torsoScale);
+        drawTorso(LOWER_BEND, MID_BEND, UPPER_BEND, drawUpperBody);
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(0, 0.12f, 0);
+        glScalef(1, 1.18f, 1);
+        glTranslatef(0, -0.12f, 0);
+        drawLegs(seconds);
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(0, centre.y, centre.z);
+        glRotatef(TOTAL_BEND, 1, 0, 0);
+        glTranslatef(0, -rimRadius, 0);
+        drawTyre();
+        glPopMatrix();
+    }
+
+    void drawModel(float seconds)
+    {
+        RollingAnimation::beginRoll(centre.y, centre.z);
+        drawCharacter(seconds);
+        RollingAnimation::endRoll(centre.z);
+    }
+
+    void floorQuad()
+    {
+        glBegin(GL_QUADS);
+        glVertex3f(-90, floorY, -90);
+        glVertex3f(-90, floorY, 90);
+        glVertex3f(90, floorY, 90);
+        glVertex3f(90, floorY, -90);
+        glEnd();
+    }
+
+    void drawFloor()
+    {
+        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_STENCIL_TEST);
+        glStencilFunc(GL_ALWAYS, 1, 0xff);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+        glColor3f(0.24f, 0.255f, 0.29f);
+        floorQuad();
+
+        glDisable(GL_STENCIL_TEST);
+        glColor3f(0.29f, 0.305f, 0.34f);
+        glBegin(GL_LINES);
+        for (int i = -30; i <= 44; i += 2)
+        {
+            glVertex3f(-30, floorY + 0.005f, float(i));
+            glVertex3f(30, floorY + 0.005f, float(i));
+            if (i <= 30)
+            {
+                glVertex3f(float(i), floorY + 0.005f, -30);
+                glVertex3f(float(i), floorY + 0.005f, 45);
+            }
+        }
+        glEnd();
+        glPopAttrib();
+    }
+
+    void setLights()
+    {
+        const GLfloat ambient[] = { 0.29f, 0.29f, 0.31f, 1 };
+        const GLfloat black[] = { 0, 0, 0, 1 };
+        glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
+        glEnable(GL_LIGHTING);
+        glEnable(GL_NORMALIZE);
+        for (int i = 0; i < 2; ++i)
+        {
+            GLenum id = GL_LIGHT0 + i;
+            const Light& light = scene.lights[i];
+            if (!light.enabled)
+            {
+                glDisable(id);
+                continue;
+            }
+            glEnable(id);
+            glLightfv(id, GL_POSITION, light.position);
+            glLightfv(id, GL_AMBIENT, black);
+            glLightfv(id, GL_DIFFUSE, light.colour);
+            glLightfv(id, GL_SPECULAR, light.colour);
+        }
+    }
+
+    void drawShadow(const Light& light, float seconds)
+    {
+        // planar projection in column-major order: dot(plane, light) * identity - light * plane
+        const GLfloat plane[4] = { 0, 1, 0, -floorY };
+        const float dot = light.position[1] - floorY;
+        GLfloat matrix[16];
+        for (int col = 0; col < 4; ++col)
+            for (int row = 0; row < 4; ++row)
+                matrix[4 * col + row] = (row == col ? dot : 0)
+                - light.position[row] * plane[col];
+
+        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_STENCIL_TEST);
+
+        // mark each floor pixel only once, even where several body parts overlap
+        glStencilFunc(GL_EQUAL, 1, 0xff);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glPushMatrix();
+        glMultMatrixf(matrix);
+        bool fireEnabled = showFire;
+        showFire = false;
+        drawModel(seconds);
+        showFire = fireEnabled;
+        glPopMatrix();
+
+        // shade the silhouette and restore the floor mask for the other light
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glStencilFunc(GL_EQUAL, 2, 0xff);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_DECR);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glColor4f(0.025f, 0.02f, 0.055f, light.opacity);
+        floorQuad();
+        glPopAttrib();
+    }
+
+    void drawView(float seconds, int x, int width, int height, bool perspective)
+    {
+        glViewport(x, 0, width, height);
+        const float aspect = static_cast<float>(width) / height;
+        const float halfHeight = (std::max)(6.65f, 9.0f / aspect) / scene.zoom;
+        const float halfWidth = halfHeight * aspect;
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        if (perspective)
+        {
+            double fov = 360.0 / pi * std::atan(halfHeight / 19.0);
+            gluPerspective(fov, aspect, 0.5, 120);
+        }
+        else
+            glOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, 0.5, 120);
+
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        glTranslatef(scene.panX, scene.panY, -scene.distance);
+        glRotatef(scene.bank, 0, 0, 1);
+        glRotatef(rotateX, 1, 0, 0);
+        glRotatef(rotateY, 0, 1, 0);
+        glTranslatef(0, -RollingAnimation::cameraY(), -RollingAnimation::cameraZ());
+
+        setLights();
+        drawFloor();
+        if (scene.shadows)
+            for (const Light& light : scene.lights)
+                if (light.enabled) drawShadow(light, seconds);
+        drawModel(seconds);
+    }
+
+    void display(float seconds, int width, int height)
+    {
+        glClearColor(0.085f, 0.095f, 0.125f, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        if (scene.view == 3 && width >= 4)
+        {
+            const int split = width / 2;
+            drawView(seconds, 0, split - 1, height, false);
+            drawView(seconds, split + 1, width - split - 1, height, true);
+        }
+        else
+            drawView(seconds, 0, width, height, scene.view == 2);
+    }
+}
+
+static void updateTitle(HWND window)
+{
+    const char* modes[] = { "Orthographic", "Perspective", "Ortho | Perspective" };
+    const Light& light = scene.lights[scene.selected];
+    char title[256];
+    std::snprintf(title, sizeof(title),
+        "LunZha   |   %s   |   Light %d %s  (%.1f, %.1f, %.1f)   |   Shadows %s   |   F1 / F2 / F3 views",
+        modes[scene.view - 1], scene.selected + 1, light.enabled ? "on" : "off",
+        light.position[0], light.position[1], light.position[2], scene.shadows ? "on" : "off");
+    SetWindowTextA(window, title);
+}
+
+LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM data)
+{
+    switch (message)
     {
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
-
     case WM_KEYDOWN:
-        switch (wParam)
-        {
-        case VK_ESCAPE:
-            PostQuitMessage(0);
-            break;
-
-        case VK_LEFT:  rotateY -= 5.0f; break;
-        case VK_RIGHT: rotateY += 5.0f; break;
-        case VK_UP:    rotateX -= 5.0f; break;
-        case VK_DOWN:  rotateX += 5.0f; break;
-
-        case 'Q': leftShoulder += 5.0f; break;
-        case 'A': leftShoulder -= 5.0f; break;
-        case 'E': rightShoulder += 5.0f; break;
-        case 'D': rightShoulder -= 5.0f; break;
-
-        case 'Z': leftElbow += 5.0f; break;
-        case 'X': leftElbow -= 5.0f; break;
-        case 'C': rightElbow += 5.0f; break;
-        case 'V': rightElbow -= 5.0f; break;
-
-        case 'T': rotation -= 5.0f; break;
-        case 'G': rotation += 5.0f; break;
-
-        case 'B':
-        case 'Y':
-            running = false;
-            break;
-
-        case 'R':
-            rotateX = 0.0f;
-            rotateY = START_ROTATE_Y;
-            leftShoulder = rightShoulder = 0.0f;
-            leftElbow = rightElbow = 0.0f;
-            break;
-        }
-        return 0;
-    }
-
-    return DefWindowProcA(hWnd, msg, wParam, lParam);
-}
-
-bool initPixelFormat(HDC hdc)
-{
-    PIXELFORMATDESCRIPTOR pfd = {};
-    pfd.nSize = sizeof(pfd);
-    pfd.nVersion = 1;
-    pfd.dwFlags = PFD_DOUBLEBUFFER | PFD_SUPPORT_OPENGL | PFD_DRAW_TO_WINDOW;
-    pfd.iPixelType = PFD_TYPE_RGBA;
-    pfd.cColorBits = 32;
-    pfd.cAlphaBits = 8;
-    pfd.cDepthBits = 24;
-    pfd.iLayerType = PFD_MAIN_PLANE;
-
-    int format = ChoosePixelFormat(hdc, &pfd);
-    return format != 0 && SetPixelFormat(hdc, format, &pfd);
-}
-
-void drawUpperBody()
-{
-    glPushMatrix();
-    glTranslatef(0, SHOULDER_Y, 0);
-    glScalef(1.0f, 1.0f / TORSO_SCALE, 1.0f / TORSO_SCALE);
-    glTranslatef(0, -SHOULDER_Y, 0);
-
-    drawLeftArm(leftShoulder - TOTAL_BEND, leftElbow);
-    drawRightArm(rightShoulder - TOTAL_BEND, rightElbow);
-
-    glPopMatrix();
-}
-
-void drawNeckAndCrotchRing()
-{
-    const float sectionAngles[] = {
-        LOWER_BEND,
-        LOWER_BEND + MID_BEND,
-        TOTAL_BEND
-    };
-
-    float neckY = 0.0f;
-    float neckZ = 0.0f;
-
-    for (float degrees : sectionAngles)
     {
-        float radians = degrees * PI / 180.0f;
-        neckY += TORSO_SCALE * std::cos(radians);
-        neckZ += TORSO_SCALE * std::sin(radians);
+        Light& light = scene.lights[scene.selected];
+        float* pos = light.position;
+        const bool first = !(data & (1L << 30));
+        const bool pan = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        switch (key)
+        {
+        case VK_ESCAPE: PostQuitMessage(0); break;
+        case VK_SPACE:
+            if (!(data & (1L << 30)))
+                RollingAnimation::toggleRoll();
+            break;
+        case 'R': resetPose(); break;
+        case VK_F1: scene.view = 1; break;
+        case VK_F2: scene.view = 2; break;
+        case VK_F3: scene.view = 3; break;
+        case VK_F4: if (first) showFire = !showFire; break;
+        case '1': scene.selected = 0; break;
+        case '2': scene.selected = 1; break;
+        case 'L': if (first) light.enabled = !light.enabled; break;
+        case 'H': if (first) scene.shadows = !scene.shadows; break;
+        case 'F': pos[0] = limit(pos[0] - 0.5f, -24, 24); break;
+        case 'B': pos[0] = limit(pos[0] + 0.5f, -24, 24); break;
+        case 'W': pos[1] = limit(pos[1] + 0.5f, 8, 30); break;
+        case 'S': pos[1] = limit(pos[1] - 0.5f, 8, 30); break;
+        case 'N': pos[2] = limit(pos[2] - 0.5f, -24, 30); break;
+        case 'M': pos[2] = limit(pos[2] + 0.5f, -24, 30); break;
+        case 'O': scene.bank -= 5; break;
+        case 'Y': scene.bank += 5; break;
+        case VK_ADD:
+        case VK_OEM_PLUS: scene.zoom = limit(scene.zoom * 1.1f, 0.55f, 3); break;
+        case VK_SUBTRACT:
+        case VK_OEM_MINUS: scene.zoom = limit(scene.zoom / 1.1f, 0.55f, 3); break;
+        case VK_PRIOR: scene.distance = limit(scene.distance - 0.5f, 11, 40); break;
+        case VK_NEXT: scene.distance = limit(scene.distance + 0.5f, 11, 40); break;
+        case VK_LEFT:
+            if (pan) scene.panX -= 0.25f;
+            else rotateY -= 5;
+            break;
+        case VK_RIGHT:
+            if (pan) scene.panX += 0.25f;
+            else rotateY += 5;
+            break;
+        case VK_UP:
+            if (pan) scene.panY += 0.25f;
+            else rotateX = limit(rotateX - 5, 3, 88);
+            break;
+        case VK_DOWN:
+            if (pan) scene.panY -= 0.25f;
+            else rotateX = limit(rotateX + 5, 3, 88);
+            break;
+        case 'Q': leftShoulder += 5; break;
+        case 'A': leftShoulder -= 5; break;
+        case 'E': rightShoulder += 5; break;
+        case 'D': rightShoulder -= 5; break;
+        case 'Z': leftElbow += 5; break;
+        case 'X': leftElbow -= 5; break;
+        case 'C': rightElbow += 5; break;
+        case 'V': rightElbow -= 5; break;
+        case 'T': rotation -= 5; break;
+        case 'G': rotation += 5; break;
+        }
+        updateTitle(window);
     }
-
-    // Fit the rim through the neckline and the space between the thighs.
-    float deltaY = neckY - LOWER_RING_Y;
-    float deltaZ = neckZ - LOWER_RING_Z;
-    float distance = std::sqrt(deltaY * deltaY + deltaZ * deltaZ);
-    float halfDistance = distance * 0.5f;
-
-    if (distance <= 0.0f || halfDistance > RING_MIDDLE_RADIUS)
-        return;
-
-    float offset = std::sqrt(
-        RING_MIDDLE_RADIUS * RING_MIDDLE_RADIUS -
-        halfDistance * halfDistance
-    );
-
-    float centreY = (neckY + LOWER_RING_Y) * 0.5f
-        + offset * deltaZ / distance;
-    float centreZ = (neckZ + LOWER_RING_Z) * 0.5f
-        - offset * deltaY / distance;
-
-    glPushMatrix();
-    glTranslatef(0, centreY, centreZ);
-    glRotatef(TOTAL_BEND, 1, 0, 0);
-    glTranslatef(0, -RING_MIDDLE_RADIUS, 0);
-    drawTyre();
-    glPopMatrix();
+    return 0;
+    }
+    return DefWindowProcA(window, message, key, data);
 }
 
-void display()
-{
-    using Clock = std::chrono::steady_clock;
-    static const auto start = Clock::now();
-    const float fireTime =
-        std::chrono::duration<float>(Clock::now() - start).count();
-
-    glClearColor(0.15f, 0.15f, 0.15f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_DEPTH_TEST);
-
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    glOrtho(-6.8, 6.8, -5.1, 5.1, -20.0, 20.0);
-
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
-    glRotatef(rotateX, 1, 0, 0);
-    glRotatef(rotateY, 0, 1, 0);
-    glTranslatef(0, -0.15f, -1.4f);
-
-    glPushMatrix();
-    glScalef(1.0f, TORSO_SCALE, TORSO_SCALE);
-    drawTorso(LOWER_BEND, MID_BEND, UPPER_BEND, drawUpperBody);
-    glPopMatrix();
-
-    glPushMatrix();
-    glTranslatef(0, HIP_Y, 0);
-    glScalef(1.0f, LEG_LENGTH_SCALE, 1.0f);
-    glTranslatef(0, -HIP_Y, 0);
-    drawLegs(fireTime);
-    glPopMatrix();
-
-    drawNeckAndCrotchRing();
-
-    glPushMatrix();
-    glTranslatef(-2.6f, 0.2f, 1.2f);
-    drawSpear();
-    glPopMatrix();
-}
-
-int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show)
 {
     WNDCLASSEXA wc = {};
     wc.cbSize = sizeof(wc);
-    wc.hInstance = hInst;
+    wc.style = CS_OWNDC | CS_HREDRAW | CS_VREDRAW;
+    wc.hInstance = instance;
     wc.lpfnWndProc = WindowProcedure;
-    wc.lpszClassName = WINDOW_TITLE;
-    wc.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
+    wc.lpszClassName = "LunZhaCharacter";
+    if (!RegisterClassExA(&wc)) return 1;
+    HWND window = CreateWindowA(wc.lpszClassName,
+        "LunZha  |  Space: roll / stop    R: reset    Arrows: view",
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1080, 740,
+        nullptr, nullptr, instance, nullptr);
+    if (!window) return 1;
 
-    if (!RegisterClassExA(&wc))
-        return 1;
-
-    HWND hWnd = CreateWindowA(
-        WINDOW_TITLE, WINDOW_TITLE, WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT, CW_USEDEFAULT, 800, 600,
-        nullptr, nullptr, hInst, nullptr
-    );
-
-    if (!hWnd)
-        return 1;
-
-    HDC hdc = GetDC(hWnd);
-    if (!initPixelFormat(hdc))
-        return 1;
-
-    HGLRC hglrc = wglCreateContext(hdc);
-    if (!hglrc || !wglMakeCurrent(hdc, hglrc))
-        return 1;
-
-    initTyreLighting();
-    ShowWindow(hWnd, nCmdShow);
-
-    MSG msg = {};
-
-    while (true)
+    HDC dc = GetDC(window);
+    PIXELFORMATDESCRIPTOR format = {};
+    format.nSize = sizeof(format);
+    format.nVersion = 1;
+    format.dwFlags = PFD_DOUBLEBUFFER | PFD_SUPPORT_OPENGL | PFD_DRAW_TO_WINDOW;
+    format.iPixelType = PFD_TYPE_RGBA;
+    format.cColorBits = 32;
+    format.cAlphaBits = 8;
+    format.cDepthBits = 24;
+    format.cStencilBits = 8;
+    format.iLayerType = PFD_MAIN_PLANE;
+    int index = ChoosePixelFormat(dc, &format);
+    if (!index || !SetPixelFormat(dc, index, &format)) return 1;
+    HGLRC context = wglCreateContext(dc);
+    if (!context || !wglMakeCurrent(dc, context)) return 1;
+    GLint stencilBits = 0;
+    glGetIntegerv(GL_STENCIL_BITS, &stencilBits);
+    if (stencilBits < 2)
     {
-        if (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
+        MessageBoxA(window, "The projected shadows need a stencil buffer.", "OpenGL", MB_ICONERROR);
+        return 1;
+    }
+    updateTitle(window);
+    initTyreLighting();
+    if (!initLegs()) return 1;
+    ShowWindow(window, show);
+
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    auto last = start;
+    MSG msg = {};
+    while (msg.message != WM_QUIT)
+    {
+        while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))
         {
-            if (msg.message == WM_QUIT)
-                break;
-
+            if (msg.message == WM_QUIT) break;
             TranslateMessage(&msg);
-            DispatchMessage(&msg);
+            DispatchMessageA(&msg);
         }
-
-        display();
-        SwapBuffers(hdc);
+        if (msg.message == WM_QUIT) break;
+        RECT area = {};
+        GetClientRect(window, &area);
+        if (area.right <= 0 || area.bottom <= 0)
+        {
+            WaitMessage();
+            last = Clock::now();
+            continue;
+        }
+        auto now = Clock::now();
+        float dt = std::chrono::duration<float>(now - last).count();
+        last = now;
+        RollingAnimation::update((std::min)(dt, 0.1f));
+        display(std::chrono::duration<float>(now - start).count(), area.right, area.bottom);
+        SwapBuffers(dc);
+        Sleep(1);
     }
 
+    freeLegs();
     wglMakeCurrent(nullptr, nullptr);
-    wglDeleteContext(hglrc);
-    ReleaseDC(hWnd, hdc);
-
-    if (IsWindow(hWnd))
-        DestroyWindow(hWnd);
-
-    UnregisterClassA(WINDOW_TITLE, hInst);
+    wglDeleteContext(context);
+    ReleaseDC(window, dc);
+    if (IsWindow(window)) DestroyWindow(window);
+    UnregisterClassA(wc.lpszClassName, instance);
     return 0;
 }

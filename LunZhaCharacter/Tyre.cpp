@@ -1,298 +1,233 @@
+extern bool showFire;
 #include <Windows.h>
-#include <gl/GL.h>
-#include <gl/GLU.h>
+#include <gl/glu.h>
+#include <gl/gl.h>
+#include "Tyre.h"
+#include "Torso.h"
 #include <chrono>
 #include <cmath>
 
-#include "Tyre.h"
-#include "Torso.h"
-
-namespace
+static void drawRingFire()
 {
-    constexpr float PI = 3.14159265f;
+    using Clock = std::chrono::steady_clock;
+    static const auto start = Clock::now();
+    const float time = std::chrono::duration<float>(Clock::now() - start).count();
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LIGHTING_BIT);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_CULL_FACE);
+    glShadeModel(GL_SMOOTH);
 
-    constexpr float OUTER_RADIUS = 2.15f;
-    constexpr float RIM_THICKNESS = 0.38f;
-    constexpr float RING_WIDTH = 1.60f;
-
-    constexpr float BUN_SIDE_OFFSET = 1.16f;
-    constexpr float BUN_HEIGHT = 1.98f;
-    constexpr float BUN_RADIUS = 0.53f;
-
-    // Increase this number if you want even larger ring flames.
-    constexpr float FIRE_SIZE = 3.0f;
-
-    // Called inside glBegin(GL_TRIANGLES).
-    void drawFlameLayer(float angle, float baseRadius, float baseZ,
-        float halfWidth, float halfDepth,
-        float height, float sway, float sideReach,
-        const float baseColour[3],
-        const float tipColour[3])
+    for (int i = 0; i < 32; ++i)
     {
-        const float nx = std::cos(angle);
-        const float ny = std::sin(angle);
-        const float tx = -ny;
-        const float ty = nx;
-
-        const float baseX = baseRadius * nx;
-        const float baseY = baseRadius * ny;
-
-        const float tipX = baseX + height * nx + sway * tx;
-        const float tipY = baseY + height * ny + sway * ty;
-        const float tipZ = baseZ + sideReach;
-
-        const float corners[4][3] = {
-            { baseX - halfWidth * tx, baseY - halfWidth * ty, baseZ - halfDepth },
-            { baseX + halfWidth * tx, baseY + halfWidth * ty, baseZ - halfDepth },
-            { baseX + halfWidth * tx, baseY + halfWidth * ty, baseZ + halfDepth },
-            { baseX - halfWidth * tx, baseY - halfWidth * ty, baseZ + halfDepth }
-        };
-
-        for (int face = 0; face < 4; ++face)
+        float wave = std::sin(time * 5 + i * 1.7f);
+        float flicker = std::sin(time * 8 + i * 2.3f);
+        float side = i % 2 ? 1.0f : -1.0f;
+        float height = 3 * ((i % 3 ? 0.65f : 0.94f) + 0.14f * wave + 0.07f * flicker);
+        glPushMatrix();
+        glRotatef(i * 360.0f / 32, 0, 0, 1);
+        glTranslatef(2.11f, 0, side * 0.384f);
+        for (int layer = 0; layer < 2; ++layer)
         {
-            glColor3fv(baseColour);
-            glVertex3fv(corners[face]);
-            glVertex3fv(corners[(face + 1) % 4]);
-
-            glColor3fv(tipColour);
-            glVertex3f(tipX, tipY, tipZ);
+            float width = layer ? 0.15f : 0.24f;
+            float depth = layer ? 0.14f : 0.26f;
+            float corners[4][2] = { { -width,-depth },{ width,-depth },{ width,depth },{ -width,depth } };
+            if (layer) glTranslatef(0.025f, 0, side * 0.18f);
+            glBegin(GL_TRIANGLES);
+            for (int j = 0; j < 4; ++j)
+            {
+                int next = (j + 1) % 4;
+                glColor3f(1, layer ? 1.0f : 0.57f, layer ? 0.72f : 0.025f);
+                glVertex3f(0, corners[j][0], corners[j][1]);
+                glVertex3f(0, corners[next][0], corners[next][1]);
+                glColor3f(1, layer ? 0.78f : 0.13f, layer ? 0.06f : 0.005f);
+                glVertex3f(height * (layer ? 0.56f : 1.0f),
+                    wave * (layer ? 0.273f : 0.42f),
+                    side * (0.87f + 0.33f * flicker) * (layer ? 0.8f : 1.0f));
+            }
+            glEnd();
         }
+        glPopMatrix();
     }
-
-    void drawRingFire()
-    {
-        using Clock = std::chrono::steady_clock;
-        static const auto start = Clock::now();
-        const float time =
-            std::chrono::duration<float>(Clock::now() - start).count();
-
-        constexpr int flameCount = 32;
-
-        const float orangeBase[] = { 1.00f, 0.57f, 0.025f };
-        const float orangeTip[] = { 1.00f, 0.13f, 0.005f };
-        const float yellowBase[] = { 1.00f, 1.00f, 0.72f };
-        const float yellowTip[] = { 1.00f, 0.78f, 0.06f };
-
-        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LIGHTING_BIT);
-        glDisable(GL_LIGHTING);
-        glDisable(GL_TEXTURE_2D);
-        glDisable(GL_CULL_FACE);
-        glShadeModel(GL_SMOOTH);
-
-        glBegin(GL_TRIANGLES);
-
-        for (int i = 0; i < flameCount; ++i)
-        {
-            const float angle = 2.0f * PI * i / flameCount;
-            const float wave = std::sin(time * 5.0f + i * 1.7f);
-            const float flicker = std::sin(time * 8.0f + i * 2.3f);
-
-            const float side = (i % 2 == 0) ? -1.0f : 1.0f;
-            const float baseZ = side * RING_WIDTH * 0.24f;
-
-            // Tall flames alternate with medium flames around the rim.
-            const float baseHeight = (i % 3 == 0) ? 0.94f : 0.65f;
-            const float height =
-                FIRE_SIZE * (baseHeight + 0.14f * wave + 0.07f * flicker);
-
-            const float sway = FIRE_SIZE * 0.14f * wave;
-            const float sideReach =
-                side * FIRE_SIZE * (0.29f + 0.11f * flicker);
-
-            // Large orange flame
-            drawFlameLayer(
-                angle, OUTER_RADIUS - 0.04f, baseZ,
-                0.24f, 0.26f,
-                height, sway, sideReach,
-                orangeBase, orangeTip
-            );
-
-            // Short, bright core on the outward-facing side
-            drawFlameLayer(
-                angle, OUTER_RADIUS - 0.015f, baseZ + side * 0.18f,
-                0.15f, 0.14f,
-                height * 0.56f, sway * 0.65f, sideReach * 0.80f,
-                yellowBase, yellowTip
-            );
-        }
-
-        glEnd();
-        glPopAttrib();
-    }
+    glPopAttrib();
 }
+
 
 static Tyre* g_tyreInstance = nullptr;
 
-Tyre::Tyre()
-{
+Tyre::Tyre() {
     quad = gluNewQuadric();
 }
 
-Tyre::~Tyre()
-{
-    if (quad)
+Tyre::~Tyre() {
+    if (quad != nullptr) {
         gluDeleteQuadric(quad);
+    }
 }
 
-void Tyre::initLighting()
-{
+void Tyre::initLighting() {
     glEnable(GL_LIGHTING);
     glEnable(GL_LIGHT0);
     glEnable(GL_NORMALIZE);
 
-    const GLfloat ambient[] = { 0.35f, 0.35f, 0.35f, 1.0f };
-    const GLfloat diffuse[] = { 0.90f, 0.90f, 0.90f, 1.0f };
-    const GLfloat specular[] = { 1.00f, 1.00f, 1.00f, 1.0f };
+    GLfloat lightAmbient[] = { 0.35f, 0.35f, 0.35f, 1.0f };
+    GLfloat lightDiffuse[] = { 0.90f, 0.90f, 0.90f, 1.0f };
+    GLfloat lightSpecular[] = { 1.00f, 1.00f, 1.00f, 1.0f };
 
-    glLightfv(GL_LIGHT0, GL_AMBIENT, ambient);
-    glLightfv(GL_LIGHT0, GL_DIFFUSE, diffuse);
-    glLightfv(GL_LIGHT0, GL_SPECULAR, specular);
+    glLightfv(GL_LIGHT0, GL_AMBIENT, lightAmbient);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, lightDiffuse);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, lightSpecular);
 
     glEnable(GL_COLOR_MATERIAL);
     glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
 }
 
-void Tyre::drawRectangle(float r, float g, float b, float w, float h)
-{
+void Tyre::drawRectangle(float r, float g, float b, float w, float h) {
     glColor3f(r, g, b);
-    glNormal3f(0, 0, 1);
-
+    glNormal3f(0.0f, 0.0f, 1.0f);
     glBegin(GL_QUADS);
-    glVertex2f(-w / 2.0f, 0);
-    glVertex2f(w / 2.0f, 0);
+    glVertex2f(-w / 2.0f, 0.0f);
+    glVertex2f(w / 2.0f, 0.0f);
     glVertex2f(w / 2.0f, -h);
     glVertex2f(-w / 2.0f, -h);
     glEnd();
 }
 
-void Tyre::drawHairBun()
-{
-    glColor3f(0.025f, 0.020f, 0.025f);
-    gluSphere(quad, BUN_RADIUS, 24, 20);
-}
-
-void Tyre::drawHairBunRibbonBand()
-{
+void Tyre::drawHairBun() {
     glPushMatrix();
-    glColor3f(0.90f, 0.03f, 0.05f);
-    glRotatef(-90.0f, 1, 0, 0);
-    gluCylinder(quad, 0.46, 0.52, 0.14, 28, 3);
+    glColor3f(0.0f, 0.0f, 0.0f);
+    gluSphere(quad, 0.53, 24, 20);
     glPopMatrix();
 }
 
-void Tyre::drawCompleteHairBun()
-{
+void Tyre::drawHairBunRibbonBand() {
+    glPushMatrix();
+    glColor3f(1.0f, 0.0f, 0.0f);
+    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.46, 0.52, 0.14, 30, 5);
+    glPopMatrix();
+}
+
+void Tyre::drawCompleteHairBun() {
+    // 1. black hair bun
     drawHairBun();
 
+    // 2. red ribbon band around the bun
     glPushMatrix();
-    glTranslatef(0, -0.28f, 0);
+    glTranslatef(0.0f, -0.28f, 0.0f);
     drawHairBunRibbonBand();
     glPopMatrix();
 
+    // 3. ribbon tails + yellow circular dot on outer side (-z)
     glPushMatrix();
-    glTranslatef(0, -0.17f, -0.49f);
+    glTranslatef(0.0f, -0.17f, -0.49f);
 
-    // Gold ribbon knot
+    // yellow circular dot
     glPushMatrix();
-    glTranslatef(0, 0, -0.04f);
+    glTranslatef(0.0f, 0.0f, -0.04f);
     glScalef(1.0f, 1.0f, 0.45f);
     glColor3f(1.0f, 0.85f, 0.0f);
-    gluSphere(quad, 0.12, 18, 16);
+    gluSphere(quad, 0.12, 20, 20);
     glPopMatrix();
 
-    // Left ribbon tail
+    // ribbon tail 1
     glPushMatrix();
-    glTranslatef(-0.06f, 0, 0);
-    glRotatef(-14.0f, 0, 0, 1);
-    glRotatef(-4.0f, 1, 0, 0);
-    drawRectangle(1, 0, 0, 0.13f, 0.70f);
+    glTranslatef(-0.06f, 0.0f, 0.0f);
+    glRotatef(-14.0f, 0.0f, 0.0f, 1.0f);
+    glRotatef(-4.0f, 1.0f, 0.0f, 0.0f);
+    drawRectangle(1.0f, 0.0f, 0.0f, 0.13f, 0.70f);
     glPopMatrix();
 
-    // Right ribbon tail
+    // ribbon tail 2
     glPushMatrix();
-    glTranslatef(0.06f, 0, 0);
-    glRotatef(14.0f, 0, 0, 1);
-    glRotatef(-4.0f, 1, 0, 0);
-    drawRectangle(1, 0, 0, 0.13f, 0.70f);
+    glTranslatef(0.06f, 0.0f, 0.0f);
+    glRotatef(14.0f, 0.0f, 0.0f, 1.0f);
+    glRotatef(-4.0f, 1.0f, 0.0f, 0.0f);
+    drawRectangle(1.0f, 0.0f, 0.0f, 0.13f, 0.70f);
     glPopMatrix();
 
     glPopMatrix();
 }
 
-void Tyre::drawShinyRing()
-{
-    const float innerRadius = OUTER_RADIUS - RIM_THICKNESS;
-    const GLfloat goldSpecular[] = { 1.0f, 0.95f, 0.65f, 1.0f };
-    const GLfloat matte[] = { 0, 0, 0, 1 };
+void Tyre::drawShinyRing() {
+    GLfloat goldSpecular[] = { 1.0f, 0.95f, 0.65f, 1.0f };
+    GLfloat matteReset[] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, goldSpecular);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 95.0f);
+
     glColor3f(0.95f, 0.72f, 0.12f);
-
     glPushMatrix();
-    glTranslatef(0, 0, -RING_WIDTH * 0.5f);
 
-    gluQuadricOrientation(quad, GLU_OUTSIDE);
-    gluCylinder(quad, OUTER_RADIUS, OUTER_RADIUS, RING_WIDTH, 64, 1);
+    const float ringWidth = 1.60f;
+    const float outerRadius = 2.15f;
+    const float innerRadius = 1.77f;
+
+    glTranslatef(0.0f, 0.0f, -ringWidth / 2.0f);
+    gluCylinder(quad, outerRadius, outerRadius, ringWidth, 48, 12);
 
     gluQuadricOrientation(quad, GLU_INSIDE);
-    gluCylinder(quad, innerRadius, innerRadius, RING_WIDTH, 64, 1);
-    gluDisk(quad, innerRadius, OUTER_RADIUS, 64, 1);
+    gluCylinder(quad, innerRadius, innerRadius, ringWidth, 48, 12);
 
+    // back side disk
+    gluDisk(quad, innerRadius, outerRadius, 48, 4);
+
+    // front side disk
     gluQuadricOrientation(quad, GLU_OUTSIDE);
-    glTranslatef(0, 0, RING_WIDTH);
-    gluDisk(quad, innerRadius, OUTER_RADIUS, 64, 1);
-
+    glTranslatef(0.0f, 0.0f, ringWidth);
+    gluDisk(quad, innerRadius, outerRadius, 48, 4);
     glPopMatrix();
 
-    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, matte);
+    // reset material back to matte
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, matteReset);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 0.0f);
 }
 
-void Tyre::draw(bool lineStyle)
-{
-    if (!quad)
-        return;
+void Tyre::draw(bool lineStyle) {
+    if (lineStyle)
+        gluQuadricDrawStyle(quad, GLU_LINE);
+    else
+        gluQuadricDrawStyle(quad, GLU_FILL);
 
-    gluQuadricDrawStyle(quad, lineStyle ? GLU_LINE : GLU_FILL);
     gluQuadricNormals(quad, GLU_SMOOTH);
 
+    // left hair bun + ribbon (-z side)
     glPushMatrix();
-    glTranslatef(0, OUTER_RADIUS - RIM_THICKNESS * 0.5f, 0);
+    // position the rim at the neckline before applying the roll
+    glTranslatef(0, 1.96f, 0);
     glRotatef(-TOTAL_BEND, 1, 0, 0);
-    glRotatef(90.0f, 0, 1, 0);
+    glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
 
+    glPushMatrix();
+    glTranslatef(0, 1.98f, -1.16f);
+    glRotatef(22.0f, 1.0f, 0.0f, 0.0f);
+    drawCompleteHairBun();
+    glPopMatrix();
+
+    // right hair bun + ribbon (+z side, mirrored)
+    glPushMatrix();
+    glTranslatef(0, 1.98f, 1.16f);
+    glScalef(1.0f, 1.0f, -1.0f);
+    glRotatef(22.0f, 1.0f, 0.0f, 0.0f);
+    drawCompleteHairBun();
+    glPopMatrix();
+
+    // shiny gold ring
     drawShinyRing();
-    drawRingFire();
-
-    glPushMatrix();
-    glTranslatef(0, BUN_HEIGHT, -BUN_SIDE_OFFSET);
-    glRotatef(22.0f, 1, 0, 0);
-    drawCompleteHairBun();
-    glPopMatrix();
-
-    glPushMatrix();
-    glTranslatef(0, BUN_HEIGHT, BUN_SIDE_OFFSET);
-    glScalef(1, 1, -1);
-    glRotatef(22.0f, 1, 0, 0);
-    drawCompleteHairBun();
-    glPopMatrix();
-
+    if (showFire) drawRingFire();
     glPopMatrix();
 }
 
-void initTyreLighting()
-{
-    if (!g_tyreInstance)
+void initTyreLighting() {
+    if (g_tyreInstance == nullptr) {
         g_tyreInstance = new Tyre();
-
+    }
     g_tyreInstance->initLighting();
 }
 
-void drawTyre()
-{
-    if (!g_tyreInstance)
+void drawTyre() {
+    if (g_tyreInstance == nullptr) {
         g_tyreInstance = new Tyre();
-
+    }
     g_tyreInstance->draw(false);
 }
