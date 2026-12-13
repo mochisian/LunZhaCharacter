@@ -18,6 +18,7 @@
 
 float rotation = 0.0f;
 bool showFire = true;
+int outfitMode = 0;
 float fireColor[3] = { 1.0f, 0.45f, 0.0f };
 extern float fireColor[3];
 bool cycleFireColor = false;
@@ -86,6 +87,7 @@ namespace
         rotation = 0;
         rotateX = 18;
         rotateY = 68;
+        outfitMode = 0;
         scene = Scene();
         showFire = true;
         cycleFireColor = false;
@@ -399,15 +401,39 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM d
         case 'G': rotation += 5; break;
 
         // -------------------------------- CHARACTER LIMBS (Left Hand: Q/A & Z/X | Right Hand: E/D & C/V) -----------------------
-        case 'Q': leftShoulder += 5; break;
-        case 'A': leftShoulder -= 5; break;
-        case 'Z': leftElbow += 5; break;
-        case 'X': leftElbow -= 5; break;
+        // ---------------- LEFT ARM ----------------
+        case 'Q':
+            leftShoulder = limit(leftShoulder + 5, -45, 120);
+            break;
 
-        case 'E': rightShoulder += 5; break;
-        case 'D': rightShoulder -= 5; break;
-        case 'C': rightElbow += 5; break;
-        case 'V': rightElbow -= 5; break;
+        case 'A':
+            leftShoulder = limit(leftShoulder - 5, -45, 120);
+            break;
+
+        case 'Z':
+            leftElbow = limit(leftElbow + 5, 0, 135);
+            break;
+
+        case 'X':
+            leftElbow = limit(leftElbow - 5, 0, 135);
+            break;
+
+            // ---------------- RIGHT ARM ----------------
+        case 'E':
+            rightShoulder = limit(rightShoulder + 5, -45, 120);
+            break;
+
+        case 'D':
+            rightShoulder = limit(rightShoulder - 5, -45, 120);
+            break;
+
+        case 'C':
+            rightElbow = limit(rightElbow + 5, 0, 135);
+            break;
+
+        case 'V':
+            rightElbow = limit(rightElbow - 5, 0, 135);
+            break;
 
         // ---------------------------- CAMERA (Arrows + Shift to Pan, +/- Zoom, PgUp/PgDn Distance, ,/. Bank) --------------------
         case VK_LEFT:
@@ -446,9 +472,22 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM d
         case 'S': pos[1] = limit(pos[1] - 0.5f, 8, 30); break;
         case 'N': pos[2] = limit(pos[2] - 0.5f, -24, 30); break;
         case 'M': pos[2] = limit(pos[2] + 0.5f, -24, 30); break;
+
+            // ------------------------------- CHANGE OUTFIT (3/4/5 Red, blue, dark) ----------------
+
+        case '7':
+            outfitMode = 0;
+            break;
+
+        case '8':
+            outfitMode = 1;
+            break;
+
+        case '9':
+            outfitMode = 2;
+            break;
         }
-        updateTitle(window);
-        break;
+
     }
     return 0;
     }

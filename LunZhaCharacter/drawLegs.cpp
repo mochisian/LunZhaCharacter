@@ -13,6 +13,7 @@ extern float rotation;
 extern float rollTuck;
 extern bool resetKnees;
 extern int polygonCount;
+extern int outfitMode;
 
 namespace
 {
@@ -245,9 +246,23 @@ namespace
         kneeAngle += (152.0f - kneeAngle) * rollTuck;
         glTranslatef(0, -4.0f, 0);
 
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, pantsTexture);
-        glColor3f(1, 1, 1);
+        // Pants colour customization
+        if (outfitMode == 0)
+        {
+            glEnable(GL_TEXTURE_2D);
+            glBindTexture(GL_TEXTURE_2D, pantsTexture);
+            glColor3f(1, 1, 1);
+        }
+        else if (outfitMode == 1)
+        {
+            glDisable(GL_TEXTURE_2D);
+            glColor3f(0.12f, 0.35f, 0.85f);
+        }
+        else
+        {
+            glDisable(GL_TEXTURE_2D);
+            glColor3f(0.15f, 0.15f, 0.18f);
+        }
         drawTrouserSection(kneeY, 4.0f);
         drawOval(0, kneeY, 0, 0.69f, 0.58f, 0.58f);
 
@@ -256,7 +271,10 @@ namespace
         glTranslatef(0, -kneeY, 0);
         drawTrouserSection(0.20f, kneeY);
         drawCylinder(0.25f, 0.40f, 0.51f, 0.55f);
+        glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, cuffTexture);
+        glColor3f(1, 1, 1);
+
         drawCylinder(0.15f, 0.42f, 0.44f, 0.25f);
 
         glDisable(GL_TEXTURE_2D);
@@ -303,17 +321,42 @@ void drawLegs(float time)
 {
     if (!initLegs())
         return;
-    if (time != previousTime) updateKnees(time);
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT);
+
+    if (time != previousTime)
+        updateKnees(time);
+
+    glPushAttrib(GL_ENABLE_BIT |
+        GL_CURRENT_BIT |
+        GL_TEXTURE_BIT);
+
     glPushMatrix();
+
     glTranslatef(0, -2.60f, 0);
     glScalef(0.68f, 0.68f, 0.68f);
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, pantsTexture);
-    glColor3f(1, 1, 1);
+
+    // Hip clothing customization
+    if (outfitMode == 0)
+    {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, pantsTexture);
+        glColor3f(1, 1, 1);
+    }
+    else if (outfitMode == 1)
+    {
+        glDisable(GL_TEXTURE_2D);
+        glColor3f(0.12f, 0.35f, 0.85f);
+    }
+    else
+    {
+        glDisable(GL_TEXTURE_2D);
+        glColor3f(0.15f, 0.15f, 0.18f);
+    }
+
     drawOval(0, 3.45f, 0, 1.48f, 0.86f, 0.84f);
+
     drawLeg(-1.04f, leftKnee, time);
     drawLeg(1.04f, rightKnee, time + 0.40f);
+
     glPopMatrix();
     glPopAttrib();
 }
