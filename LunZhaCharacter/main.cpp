@@ -473,7 +473,7 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM d
         case 'N': pos[2] = limit(pos[2] - 0.5f, -24, 30); break;
         case 'M': pos[2] = limit(pos[2] + 0.5f, -24, 30); break;
 
-            // ------------------------------- CHANGE OUTFIT (3/4/5 Red, blue, dark) ----------------
+            // ------------------------------- CHANGE OUTFIT (7/8/9 Red, blue, dark) ----------------
 
         case '7':
             outfitMode = 0;
