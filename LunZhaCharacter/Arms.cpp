@@ -1,4 +1,5 @@
 extern bool showFire;
+extern int polygonCount;
 #include <Windows.h>
 #include <GL/gl.h>
 #include <GL/glu.h>
@@ -37,6 +38,7 @@ static void drawTorusZ(float R, float r)
         }
         glEnd();
     }
+    polygonCount += MAJOR * MINOR;      //280
 }
 
 // tapered cylinder hanging down the -y axis
@@ -45,6 +47,7 @@ static void drawLimb(GLUquadric* q, float r0, float r1, float len)
     glPushMatrix();
     glRotatef(90, 1, 0, 0);
     gluCylinder(q, r0, r1, len, 20, 4);
+    polygonCount += 20 * 4;     //80
     glPopMatrix();
 }
 
@@ -68,6 +71,7 @@ void drawBracelet()
 
     setRed();
     gluCylinder(q, 0.215, 0.19, 0.28, 20, 1);
+    polygonCount += 20 * 1;     //20
 
     setGold();
     drawTorusZ(0.215f, 0.025f);          // upper edge
@@ -100,6 +104,7 @@ static void drawFinger(GLUquadric* q, float length, float radius, float curl, fl
         r *= 0.85f;
     }
     gluSphere(q, r, 10, 8);                         // fingertip
+    polygonCount += (10 * 8 + 10 * 1) * 3 + (10 * 8);       //350 per finger
     glPopMatrix();
 }
 
@@ -121,6 +126,7 @@ void drawHand(float side)
     glTranslatef(0, -0.18f, 0);
     glScalef(0.16f, 0.31f, 0.27f);
     gluSphere(q, 1.0, 20, 16);
+    polygonCount += 20 * 16;    //320
     glPopMatrix();
 
     const float fingerZ[] = { 0.165f, 0.055f, -0.055f, -0.165f };
@@ -145,7 +151,7 @@ void drawHand(float side)
 
 void drawArm(float shoulderAngle,
     float elbowAngle,
-    float side)
+    float side)     
 {
     GLUquadric* q = gluNewQuadric();
 
@@ -158,6 +164,7 @@ void drawArm(float shoulderAngle,
     glPushMatrix();
     glScalef(1.0f, 1.1f, 1.0f);
     gluSphere(q, 0.35, 20, 20);
+    polygonCount += 20 * 20;    //400
     glPopMatrix();
 
     // ---- upper arm (1.75 long) ----
@@ -175,6 +182,7 @@ void drawArm(float shoulderAngle,
     glTranslatef(0, -1.75f, 0);
     glRotatef(-elbowAngle, 1, 0, 0);    // positive key = elbow bends forward
     gluSphere(q, 0.245, 20, 20);
+    polygonCount += 20 * 20;        //400
 
     // ---- lower arm (1.48 long) ----
     drawLimb(q, 0.245f, 0.165f, 1.48f);

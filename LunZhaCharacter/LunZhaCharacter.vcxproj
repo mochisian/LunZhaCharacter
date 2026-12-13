@@ -144,7 +144,6 @@
     <ClCompile Include="Arms.cpp" />
     <ClCompile Include="drawLegs.cpp" />
     <ClCompile Include="Fire.cpp" />
-    <ClCompile Include="Hair.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="RollingAnimation.cpp" />
     <ClCompile Include="Spear.cpp" />

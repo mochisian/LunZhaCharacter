@@ -6,6 +6,7 @@
 
 static const int   SEGMENTS = 32;
 static const float PI = 3.14159265f;
+extern int polygonCount;
 
 static void setSkin() { glColor3f(0.90f, 0.70f, 0.50f); }
 static void setGold() { glDisable(GL_TEXTURE_2D); glColor3f(0.85f, 0.65f, 0.15f); }
@@ -44,6 +45,7 @@ static void drawFrustum(float h, float rx0, float rz0, float rx1, float rz1,
         glVertex3f(rx0 * x, 0.0f, rz0 * z);
     }
     glEnd();
+    polygonCount += SEGMENTS;       //32
 }
 
 // One torso part: profile from yStart to yEnd, local base at y = 0
@@ -81,6 +83,7 @@ static void drawCap(float rx, float rz, float y)
         glVertex3f(rx * cosf(a), y, rz * sinf(a));
     }
     glEnd();
+    polygonCount += SEGMENTS;       //32
 }
 
 // Ellipsoid (rx, rz, rz) at a hinge: fills the wedge gap on the outside of the bend
@@ -93,6 +96,7 @@ static void drawJoint(float rx, float rz)
     glScalef(rx, rz, rz);
     glRotatef(-90, 1, 0, 0);
     gluSphere(q, 1.0, 24, 16);
+    polygonCount += 24 * 16;        //384
     glPopMatrix();
 
     gluDeleteQuadric(q);
@@ -117,6 +121,7 @@ static void drawMotif(float x, float zSign)
     glTranslatef(x, 0.50f, z);
     glScalef(0.30f, 0.17f, 0.06f);
     gluSphere(q, 1.0, 16, 12);
+    polygonCount += 16 * 12;        //192
     glPopMatrix();
 
     // small cloud
@@ -128,6 +133,7 @@ static void drawMotif(float x, float zSign)
     glTranslatef(x2, 0.32f, z2);
     glScalef(0.18f, 0.10f, 0.06f);
     gluSphere(q, 1.0, 14, 10);
+    polygonCount += 14 * 10;        //140
     glPopMatrix();
 
     gluDeleteQuadric(q);

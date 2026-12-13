@@ -12,6 +12,7 @@ extern bool showFire;
 extern float rotation;
 extern float rollTuck;
 extern bool resetKnees;
+extern int polygonCount;
 
 namespace
 {
@@ -151,6 +152,7 @@ namespace
             }
             glEnd();
         }
+        polygonCount += 12 * 28;    //336
     }
 
     void drawOval(float x, float y, float z, float width, float height, float depth)
@@ -160,6 +162,7 @@ namespace
         glScalef(width, height, depth);
         glRotatef(-90, 1, 0, 0);
         gluSphere(quad, 1.0, 24, 18);
+        polygonCount += 24 * 18;    //432
         glPopMatrix();
     }
 
@@ -172,6 +175,7 @@ namespace
         gluDisk(quad, 0, bottom, 24, 1);
         glTranslatef(0, 0, height);
         gluDisk(quad, 0, top, 24, 1);
+        polygonCount += 24 * 3;     //72
         glPopMatrix();
     }
 
@@ -193,6 +197,7 @@ namespace
             glVertex3f(x + 0.09f * wave, y + height + 0.10f * wave, z);
         }
         glEnd();
+        polygonCount += 4;
     }
 
     void drawFootFire(float time)

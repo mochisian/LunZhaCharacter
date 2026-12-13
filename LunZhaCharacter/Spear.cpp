@@ -2,6 +2,7 @@
 #include "SpearAnimation.h"
 
 static Spear* g_spearInstance = nullptr;
+extern int polygonCount;
 
 Spear::Spear() {
     quad = nullptr;
@@ -21,6 +22,7 @@ void Spear::drawShaft() {
     glTranslatef(0.0f, -3.2f, 0.0f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
     gluCylinder(quad, 0.075, 0.075, 5.5, 20, 4);
+    polygonCount += 20 * 4;     //80
     glPopMatrix();
 
     // 2. Simple gold middle grip ring (y = -0.3)
@@ -29,6 +31,7 @@ void Spear::drawShaft() {
     glTranslatef(0.0f, -0.3f, 0.0f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
     gluCylinder(quad, 0.09, 0.09, 0.15, 20, 2);
+    polygonCount += 20 * 2;     //40
     glPopMatrix();
 }
 
@@ -39,6 +42,7 @@ void Spear::drawCollarAndTassel() {
     glTranslatef(0.0f, 2.30f, 0.0f);
     glScalef(1.0f, 0.6f, 1.0f);
     gluSphere(quad, 0.16, 16, 12);
+    polygonCount += 16 * 12;        //192
     glPopMatrix();
 
     // 2. Simple flared red tassel cone hanging below the guard (y = 2.28 down to 1.68)
@@ -47,6 +51,7 @@ void Spear::drawCollarAndTassel() {
     glTranslatef(0.0f, 2.28f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     gluCylinder(quad, 0.09, 0.22, 0.60, 20, 4);
+    polygonCount += 20 * 4;     //80
     glPopMatrix();
 }
 
@@ -63,6 +68,7 @@ void Spear::drawFlameBlade() {
     glScalef(1.0f, 1.0f, 0.28f); // Flatten along Z into a sharp blade profile
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
     gluCylinder(quad, 0.22, 0.0, 1.60, 20, 4); // Tapered spearhead tip
+    polygonCount += 20 * 4;     //80
     glPopMatrix();
 
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, matteSpec);
@@ -76,6 +82,7 @@ void Spear::drawButtCap() {
     glTranslatef(0.0f, -3.2f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     gluCylinder(quad, 0.09, 0.0, 0.40, 16, 2);
+    polygonCount += 16 * 2;     //32
     glPopMatrix();
 }
 

@@ -1,6 +1,7 @@
 #include "Fire.h"
 #include <cmath>
 #include <chrono>
+extern int polygonCount;
 
 // draw one flame using four triangles with a shared moving tip
 static void drawFlame(float x, float y, float z,
@@ -32,6 +33,7 @@ static void drawFlame(float x, float y, float z,
     }
 
     glEnd();
+    polygonCount += 4;
 }
 
 void drawFootFire(GLUquadric* quad, float time)
@@ -44,6 +46,7 @@ void drawFootFire(GLUquadric* quad, float time)
     glScalef(0.47f, 0.17f, 0.80f);
     glRotatef(-90.0f, 1, 0, 0);
     gluSphere(quad, 1.0, 24, 18);
+    polygonCount += 24 * 18;        //432
     glPopMatrix();
 
     // flame positions on the toes, sides, heel and top of the foot

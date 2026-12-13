@@ -18,6 +18,10 @@
 
 float rotation = 0.0f;
 bool showFire = true;
+float fireColor[3] = { 1.0f, 0.45f, 0.0f };
+extern float fireColor[3];
+bool cycleFireColor = false;
+int polygonCount = 0;
 
 namespace
 {
@@ -84,6 +88,8 @@ namespace
         rotateY = 68;
         scene = Scene();
         showFire = true;
+        cycleFireColor = false;
+        fireColor[0] = 1.0f; fireColor[1] = 0.45f; fireColor[2] = 0.0f;
         leftShoulder = rightShoulder = leftElbow = rightElbow = 0;
     }
 
@@ -109,6 +115,32 @@ namespace
 
     void drawCharacter(float seconds)
     {
+        if (cycleFireColor)
+        {
+            // 5 colors: Orange -> Red -> Blue -> Green -> Purple
+            const float palette[5][3] = {
+                { 1.00f, 0.45f, 0.00f }, // 0: Original Orange
+                { 1.00f, 0.08f, 0.02f }, // 1: Red
+                { 0.15f, 0.65f, 1.00f }, // 2: Blue
+                { 0.20f, 1.00f, 0.25f }, // 3: Green
+                { 0.80f, 0.20f, 1.00f }  // 4: Purple
+            };
+
+            static float cycleProgress = 0.0f;
+            const float speed = 0.4f; // Lower = slower transition (0.4 takes ~2.5s per color)
+            //cycleProgress += seconds * speed;
+            cycleProgress = std::fmod(cycleProgress + seconds * speed, 5.0f);
+            if (cycleProgress >= 5.0f) cycleProgress -= 5.0f;
+
+            int current = static_cast<int>(cycleProgress);
+            int next = (current + 1) % 5;
+            float t = cycleProgress - current; // Fractional blend from 0.0 to 1.0
+
+            for (int c = 0; c < 3; ++c)
+            {
+                fireColor[c] = palette[current][c] + (palette[next][c] - palette[current][c]) * t;
+            }
+        }
         SpearAnimation::update(seconds);
         //float strike = SpearAnimation::getAttackProgress();
 
@@ -150,6 +182,7 @@ namespace
 
     void drawModel(float seconds)
     {
+        polygonCount = 0;
         RollingAnimation::beginRoll(centre.y, centre.z);
         drawCharacter(seconds);
         RollingAnimation::endRoll(centre.z);
@@ -312,8 +345,8 @@ static void updateTitle(HWND window)
     const Light& light = scene.lights[scene.selected];
     char title[256];
     std::snprintf(title, sizeof(title),
-        "LunZha   |   %s   |   Light %d %s  (%.1f, %.1f, %.1f)   |   Shadows %s   |   F1 / F2 / F3 views",
-        modes[scene.view - 1], scene.selected + 1, light.enabled ? "on" : "off",
+        "LunZha   |   %s   |  Polygons: %d  |    Light %d %s  (%.1f, %.1f, %.1f)   |   Shadows %s   |   F1 / F2 / F3 views",
+        modes[scene.view - 1], polygonCount, scene.selected + 1, light.enabled ? "on" : "off",
         light.position[0], light.position[1], light.position[2], scene.shadows ? "on" : "off");
     SetWindowTextA(window, title);
 }
@@ -331,36 +364,56 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM d
         float* pos = light.position;
         const bool first = !(data & (1L << 30));
         const bool pan = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+
         switch (key)
         {
+        // ------------------------------------------------- SYSTEM & VIEWS -----------------------------------------------------
         case VK_ESCAPE: PostQuitMessage(0); break;
-        case VK_SPACE:
-            if (!(data & (1L << 30)))
-                RollingAnimation::toggleRoll();
-            break;
         case 'R': resetPose(); break;
         case VK_F1: scene.view = 1; break;
         case VK_F2: scene.view = 2; break;
         case VK_F3: scene.view = 3; break;
+
+        // ------------------------------------------------ SPIKE AURA (FIRE) CONTROLS -------------------------------------------
         case VK_F4: if (first) showFire = !showFire; break;
-        case '1': scene.selected = 0; break;
-        case '2': scene.selected = 1; break;
-        case 'L': if (first) light.enabled = !light.enabled; break;
-        case 'H': if (first) scene.shadows = !scene.shadows; break;
-        case 'F': pos[0] = limit(pos[0] - 0.5f, -24, 24); break;
-        case 'B': pos[0] = limit(pos[0] + 0.5f, -24, 24); break;
-        case 'W': pos[1] = limit(pos[1] + 0.5f, 8, 30); break;
-        case 'S': pos[1] = limit(pos[1] - 0.5f, 8, 30); break;
-        case 'N': pos[2] = limit(pos[2] - 0.5f, -24, 30); break;
-        case 'M': pos[2] = limit(pos[2] + 0.5f, -24, 30); break;
-        case 'O': scene.bank -= 5; break;
-        case 'Y': scene.bank += 5; break;
-        case VK_ADD:
-        case VK_OEM_PLUS: scene.zoom = limit(scene.zoom * 1.1f, 0.55f, 3); break;
-        case VK_SUBTRACT:
-        case VK_OEM_MINUS: scene.zoom = limit(scene.zoom / 1.1f, 0.55f, 3); break;
-        case VK_PRIOR: scene.distance = limit(scene.distance - 0.5f, 11, 40); break;
-        case VK_NEXT: scene.distance = limit(scene.distance + 0.5f, 11, 40); break;
+        case VK_F5: //red
+            fireColor[0] = 1.0f; fireColor[1] = 0.08f; fireColor[2] = 0.02f;
+            break;
+        case VK_F6: //blue
+            fireColor[0] = 0.15f; fireColor[1] = 0.65f; fireColor[2] = 1.0f;
+            break;
+        case VK_F7: //green
+            fireColor[0] = 0.2f; fireColor[1] = 1.0f; fireColor[2] = 0.25f;
+            break;
+        case VK_F8: //purple
+            fireColor[0] = 0.8f; fireColor[1] = 0.2f; fireColor[2] = 1.0f;
+            break;
+        case VK_F9: // Toggle smooth rainbow/elemental aura cycle
+            if (first) cycleFireColor = !cycleFireColor;
+            break;
+
+        // ---------------------------------------------------- ANIMATIONS & ACTIONS ----------------------------------------------
+        case VK_SPACE:
+            if (first) RollingAnimation::toggleRoll();
+            break;
+        case 'P':
+            if (first) SpearAnimation::triggerAttack();
+            break;
+        case 'T': rotation -= 5; break;
+        case 'G': rotation += 5; break;
+
+        // -------------------------------- CHARACTER LIMBS (Left Hand: Q/A & Z/X | Right Hand: E/D & C/V) -----------------------
+        case 'Q': leftShoulder += 5; break;
+        case 'A': leftShoulder -= 5; break;
+        case 'Z': leftElbow += 5; break;
+        case 'X': leftElbow -= 5; break;
+
+        case 'E': rightShoulder += 5; break;
+        case 'D': rightShoulder -= 5; break;
+        case 'C': rightElbow += 5; break;
+        case 'V': rightElbow -= 5; break;
+
+        // ---------------------------- CAMERA (Arrows + Shift to Pan, +/- Zoom, PgUp/PgDn Distance, ,/. Bank) --------------------
         case VK_LEFT:
             if (pan) scene.panX -= 0.25f;
             else rotateY -= 5;
@@ -377,20 +430,29 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM key, LPARAM d
             if (pan) scene.panY -= 0.25f;
             else rotateX = limit(rotateX + 5, 3, 88);
             break;
-     
-        case 'Q': leftShoulder += 5; break;
-        case 'A': leftShoulder -= 5; break;
-        case 'E': rightShoulder += 5; break;
-        case 'D': rightShoulder -= 5; break;
-        case 'Z': leftElbow += 5; break;
-        case 'X': leftElbow -= 5; break;
-        case 'C': rightElbow += 5; break;
-        case 'V': rightElbow -= 5; break;
-        case 'T': rotation -= 5; break;
-        case 'G': rotation += 5; break;
-        case 'P': SpearAnimation::triggerAttack(); break;
+        case VK_ADD:
+        case VK_OEM_PLUS: scene.zoom = limit(scene.zoom * 1.1f, 0.55f, 3); break;
+        case VK_SUBTRACT:
+        case VK_OEM_MINUS: scene.zoom = limit(scene.zoom / 1.1f, 0.55f, 3); break;
+        case VK_PRIOR: scene.distance = limit(scene.distance - 0.5f, 11, 40); break;
+        case VK_NEXT: scene.distance = limit(scene.distance + 0.5f, 11, 40); break;
+        case VK_OEM_COMMA: scene.bank -= 5; break;  // '<' key (replaces O)
+        case VK_OEM_PERIOD: scene.bank += 5; break; // '>' key (replaces Y)
+
+        // ------------------------------- LIGHTING & SHADOWS (1/2 Select, L Toggle, H Shadows, I/K/J/L/U/O Move) ----------------
+        case '1': scene.selected = 0; break;
+        case '2': scene.selected = 1; break;
+        case 'L': if (first) light.enabled = !light.enabled; break;
+        case 'H': if (first) scene.shadows = !scene.shadows; break;
+        case 'F': pos[0] = limit(pos[0] - 0.5f, -24, 24); break;
+        case 'B': pos[0] = limit(pos[0] + 0.5f, -24, 24); break;
+        case 'W': pos[1] = limit(pos[1] + 0.5f, 8, 30); break;
+        case 'S': pos[1] = limit(pos[1] - 0.5f, 8, 30); break;
+        case 'N': pos[2] = limit(pos[2] - 0.5f, -24, 30); break;
+        case 'M': pos[2] = limit(pos[2] + 0.5f, -24, 30); break;
         }
         updateTitle(window);
+        break;
     }
     return 0;
     }
@@ -443,6 +505,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show)
     const auto start = Clock::now();
     auto last = start;
     MSG msg = {};
+    int lastPolygonCount = -1;
+
     while (msg.message != WM_QUIT)
     {
         while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))
@@ -466,6 +530,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show)
         RollingAnimation::update((std::min)(dt, 0.1f));
         display(std::chrono::duration<float>(now - start).count(), area.right, area.bottom);
         SwapBuffers(dc);
+
+        if (polygonCount != lastPolygonCount)
+        {
+            updateTitle(window);
+            lastPolygonCount = polygonCount;
+        }
         Sleep(1);
     }
 

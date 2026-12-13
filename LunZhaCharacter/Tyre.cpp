@@ -1,4 +1,6 @@
 extern bool showFire;
+extern float fireColor[3];
+extern int polygonCount;
 #include <Windows.h>
 #include <gl/glu.h>
 #include <gl/gl.h>
@@ -37,10 +39,27 @@ static void drawRingFire()
             for (int j = 0; j < 4; ++j)
             {
                 int next = (j + 1) % 4;
-                glColor3f(1, layer ? 1.0f : 0.57f, layer ? 0.72f : 0.025f);
+                polygonCount += 1;
+                //glColor3f(1, layer ? 1.0f : 0.57f, layer ? 0.72f : 0.025f);
+                if (layer)
+                    glColor3f(
+                        0.4f + 0.6f * fireColor[0],
+                        0.4f + 0.6f * fireColor[1],
+                        0.4f + 0.6f * fireColor[2]
+                    );
+                else
+                    glColor3f(fireColor[0], fireColor[1], fireColor[2]);
                 glVertex3f(0, corners[j][0], corners[j][1]);
                 glVertex3f(0, corners[next][0], corners[next][1]);
-                glColor3f(1, layer ? 0.78f : 0.13f, layer ? 0.06f : 0.005f);
+               
+                float tipScale = layer ? 0.85f : 0.55f;
+                glColor3f(
+                    fireColor[0] * tipScale,
+                    fireColor[1] * tipScale,
+                    fireColor[2] * tipScale
+                );
+                //glColor3f(1, layer ? 0.78f : 0.13f, layer ? 0.06f : 0.005f);
+               
                 glVertex3f(height * (layer ? 0.56f : 1.0f),
                     wave * (layer ? 0.273f : 0.42f),
                     side * (0.87f + 0.33f * flicker) * (layer ? 0.8f : 1.0f));
@@ -91,12 +110,14 @@ void Tyre::drawRectangle(float r, float g, float b, float w, float h) {
     glVertex2f(w / 2.0f, -h);
     glVertex2f(-w / 2.0f, -h);
     glEnd();
+    polygonCount += 1;
 }
 
 void Tyre::drawHairBun() {
     glPushMatrix();
     glColor3f(0.0f, 0.0f, 0.0f);
     gluSphere(quad, 0.53, 24, 20);
+    polygonCount += 24 * 20;        //480
     glPopMatrix();
 }
 
@@ -105,6 +126,7 @@ void Tyre::drawHairBunRibbonBand() {
     glColor3f(1.0f, 0.0f, 0.0f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
     gluCylinder(quad, 0.46, 0.52, 0.14, 30, 5);
+    polygonCount += 30 * 5;     //150
     glPopMatrix();
 }
 
@@ -112,22 +134,23 @@ void Tyre::drawCompleteHairBun() {
     // 1. black hair bun
     drawHairBun();
 
-    // 2. red ribbon band around the bun
+    //red ribbon band around the bun
     glPushMatrix();
     glTranslatef(0.0f, -0.28f, 0.0f);
     drawHairBunRibbonBand();
     glPopMatrix();
 
-    // 3. ribbon tails + yellow circular dot on outer side (-z)
+    //ribbon tails + yellow circular dot on outer side (-z)
     glPushMatrix();
     glTranslatef(0.0f, -0.17f, -0.49f);
 
-    // yellow circular dot
+    //yellow circular dot
     glPushMatrix();
     glTranslatef(0.0f, 0.0f, -0.04f);
     glScalef(1.0f, 1.0f, 0.45f);
     glColor3f(1.0f, 0.85f, 0.0f);
     gluSphere(quad, 0.12, 20, 20);
+    polygonCount += 20 * 20;    //400
     glPopMatrix();
 
     // ribbon tail 1
@@ -165,17 +188,21 @@ void Tyre::drawShinyRing() {
 
     glTranslatef(0.0f, 0.0f, -ringWidth / 2.0f);
     gluCylinder(quad, outerRadius, outerRadius, ringWidth, 48, 12);
+    polygonCount += 48 * 12;
 
     gluQuadricOrientation(quad, GLU_INSIDE);
     gluCylinder(quad, innerRadius, innerRadius, ringWidth, 48, 12);
+    polygonCount += 48 * 12;
 
     // back side disk
     gluDisk(quad, innerRadius, outerRadius, 48, 4);
+    polygonCount += 48 * 4;
 
     // front side disk
     gluQuadricOrientation(quad, GLU_OUTSIDE);
     glTranslatef(0.0f, 0.0f, ringWidth);
     gluDisk(quad, innerRadius, outerRadius, 48, 4);
+    polygonCount += 48 * 4;
     glPopMatrix();
 
     // reset material back to matte
@@ -193,7 +220,6 @@ void Tyre::draw(bool lineStyle) {
 
     // left hair bun + ribbon (-z side)
     glPushMatrix();
-    // position the rim at the neckline before applying the roll
     glTranslatef(0, 1.96f, 0);
     glRotatef(-TOTAL_BEND, 1, 0, 0);
     glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
@@ -214,7 +240,9 @@ void Tyre::draw(bool lineStyle) {
 
     // shiny gold ring
     drawShinyRing();
-    if (showFire) drawRingFire();
+    if (showFire) {
+        drawRingFire();
+    }
     glPopMatrix();
 }
 
