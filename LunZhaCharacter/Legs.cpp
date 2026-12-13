@@ -4,6 +4,8 @@
 #include <gl/GLU.h>
 #include <cmath>
 #include <chrono>
+extern int outfitMode;
+
 // FabricPixels.cpp supplies the two embedded images.
 extern const int pantsWidth, pantsHeight, ringWidth, ringHeight;
 extern const unsigned char pantsPixels[], ringPixels[];
@@ -108,25 +110,61 @@ void drawLeg(float x, float time)
     glPushMatrix();
     glTranslatef(x, 0, 0);
 
-    glColor3f(0.95f, 0.65f, 0.43f); // Skin
+    // Skin colour
+    glDisable(GL_TEXTURE_2D);
+    glColor3f(0.95f, 0.65f, 0.43f);
+
     drawCylinder(0.40f, 0.28f, 0.28f, 1.30f);
     drawOval(0, 0.30f, 0.30f, 0.42f, 0.30f, 0.75f);
 
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, pantsTexture);
-    glColor3f(1, 1, 1); // Show the original fabric colours.
+    // Pants customization
+    if (outfitMode == 0)
+    {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, pantsTexture);
+        glColor3f(1, 1, 1);
+    }
+    else if (outfitMode == 1)
+    {
+        glDisable(GL_TEXTURE_2D);
+        glColor3f(0.12f, 0.35f, 0.85f);
+    }
+    else
+    {
+        glDisable(GL_TEXTURE_2D);
+        glColor3f(0.15f, 0.15f, 0.18f);
+    }
+
+    // Pants geometry
     drawOval(0, 2.70f, 0, 0.80f, 1.30f, 0.70f);
     drawCylinder(1.45f, 0.48f, 0.60f, 0.55f);
 
-    glColor3f(0.55f, 0.55f, 0.55f); // Darken the same fabric on the ovals.
-    drawOval(-0.20f, 2.20f, 0.65f, 0.16f, 0.40f, 0.10f);
-    drawOval(0.20f, 2.10f, 0.65f, 0.18f, 0.35f, 0.10f);
+    // Pants decoration
+    if (outfitMode == 0)
+        glColor3f(0.55f, 0.55f, 0.55f);
+    else if (outfitMode == 1)
+        glColor3f(0.06f, 0.18f, 0.45f);
+    else
+        glColor3f(0.08f, 0.08f, 0.10f);
+
+    drawOval(-0.20f, 2.20f, 0.65f,
+        0.16f, 0.40f, 0.10f);
+
+    drawOval(0.20f, 2.10f, 0.65f,
+        0.18f, 0.35f, 0.10f);
+
+    //ankle ring texture
+    glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, ringTexture);
     glColor3f(1, 1, 1);
-    drawCylinder(1.35f, 0.50f, 0.53f, 0.25f); // Fit over the flared cuff.
+
+    drawCylinder(1.35f, 0.50f, 0.53f, 0.25f);
+
     glDisable(GL_TEXTURE_2D);
 
+    //fire animation
     drawFootFire(time);
+
     glPopMatrix();
 }
 

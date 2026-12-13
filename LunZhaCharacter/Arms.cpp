@@ -7,13 +7,31 @@ extern int polygonCount;
 #include "Arms.h"
 #include "Fire.h"
 #include "Torso.h"      // shoulder_y
+extern int outfitMode;
 
 static const float PI = 3.14159265f;
 
 static void setSkin() { glColor3f(0.90f, 0.70f, 0.50f); }
 static void setGold() { glColor3f(0.85f, 0.65f, 0.15f); }
-static void setRed() { glColor3f(0.70f, 0.10f, 0.10f); }
+static void setRed()
+{
+    glDisable(GL_TEXTURE_2D);
 
+    switch (outfitMode)
+    {
+    case 1:
+        glColor3f(0.12f, 0.35f, 0.85f);
+        break;
+
+    case 2:
+        glColor3f(0.15f, 0.15f, 0.18f);
+        break;
+
+    default:
+        glColor3f(0.70f, 0.10f, 0.10f);
+        break;
+    }
+}
 // torus around the z axis (major radius r, tube radius r)
 static void drawTorusZ(float R, float r)
 {

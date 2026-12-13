@@ -7,18 +7,61 @@
 static const int   SEGMENTS = 32;
 static const float PI = 3.14159265f;
 extern int polygonCount;
+extern int outfitMode;
 
 static void setSkin() { glColor3f(0.90f, 0.70f, 0.50f); }
 static void setGold() { glDisable(GL_TEXTURE_2D); glColor3f(0.85f, 0.65f, 0.15f); }
-static void setPants() { glColor3f(0.55f, 0.05f, 0.05f); }
-GLuint getPantsFabricTexture();
+static void setPants()
+{
+    glDisable(GL_TEXTURE_2D);
+
+    switch (outfitMode)
+    {
+    case 1:
+        glColor3f(0.1f, 0.3f, 0.8f);
+        break;
+
+    case 2:
+        glColor3f(0.15f, 0.15f, 0.18f);
+        break;
+
+    default:
+        glColor3f(0.55f, 0.05f, 0.05f);
+        break;
+    }
+}GLuint getPantsFabricTexture();
 
 static void useFabric()
 {
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, getPantsFabricTexture());
-    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-    glColor3f(1, 1, 1);
+    if (outfitMode == 0)
+    {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(
+            GL_TEXTURE_2D,
+            getPantsFabricTexture()
+        );
+
+        glTexEnvi(
+            GL_TEXTURE_ENV,
+            GL_TEXTURE_ENV_MODE,
+            GL_MODULATE
+        );
+
+        glColor3f(1, 1, 1);
+    }
+    else
+    {
+        glDisable(GL_TEXTURE_2D);
+
+        if (outfitMode == 1)
+        {
+            glColor3f(0.12f, 0.35f, 0.85f);
+        }
+        else
+        {
+            glColor3f(0.15f, 0.15f, 0.18f);
+        }
+    }
 }
 
 // Radius profile of the (unbent) torso: y = 0 (waist) .. 3 (shoulders)
