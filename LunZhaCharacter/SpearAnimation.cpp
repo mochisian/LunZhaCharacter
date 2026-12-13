@@ -5,7 +5,7 @@ namespace {
     constexpr float pi = 3.14159265f;
     float currentSeconds = 0.0f;
     float attackStartTime = -10.0f; 
-    constexpr float attackDuration = 0.6f;
+    constexpr float attackDuration = 0.75f;
 }
 
 namespace SpearAnimation
@@ -33,24 +33,43 @@ namespace SpearAnimation
     float getAttackProgress()
     {
         float elapsed = currentSeconds - attackStartTime;
-        if (elapsed >= 0.0f && elapsed < attackDuration)
+        if (elapsed < 0.0f || elapsed >= attackDuration)
+            return 0.0f;
+
+        float p = elapsed / attackDuration; // 0.0 to 1.0
+
+        if (p < 0.25f)
         {
-            return std::sin((elapsed / attackDuration) * pi);
+            //pull back
+            float t = p / 0.25f;
+            return -0.35f * std::sin(t * pi);
         }
-        return 0.0f;
+        else if (p < 0.55f)
+        {
+            //lunge
+            float t = (p - 0.25f) / 0.30f;
+            return std::sin(t * (pi * 0.5f));
+        }
+        else
+        {
+            //recovery
+            float t = (p - 0.55f) / 0.45f;
+            return std::cos(t * (pi * 0.5f));
+        }
     }
 
     void applyTransform()
     {
-        float thrustCurve = getAttackProgress();
-
-        if (thrustCurve > 0.0f)
+        float elapsed = currentSeconds - attackStartTime;
+        if (elapsed >= 0.0f && elapsed < attackDuration)
         {
-            float progress = (currentSeconds - attackStartTime) / attackDuration;
-            float thrustZ = thrustCurve * 2.8f;
-            float liftY = thrustCurve * 0.3f;
-            float attackPitch = thrustCurve * 85.0f;
-            float drillSpin = progress * 360.0f;
+            float progress = elapsed / attackDuration;
+            float strike = getAttackProgress(); //negative on pull back
+
+            float thrustZ = (strike < 0.0f) ? (strike * 2.5f) : (strike * 3.4f);        //pull back slight
+            float liftY = std::abs(strike) * 0.35f;
+            float attackPitch = (strike < 0.0f) ? (strike * 35.0f) : (strike * 88.0f);
+            float drillSpin = progress * 720.0f; //double up the speed
 
             glTranslatef(0.0f, liftY, thrustZ);
             glRotatef(attackPitch, 1.0f, 0.0f, 0.0f);

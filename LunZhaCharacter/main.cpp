@@ -97,11 +97,11 @@ namespace
     {
         float strike = SpearAnimation::getAttackProgress();
 
-        float finalLeftShoulder = RollingAnimation::blend(leftShoulder, 55) - TOTAL_BEND - strike * 90.0f;
-        float finalLeftElbow = RollingAnimation::blend(leftElbow, 96) + strike * 45.0f;
+        float finalLeftShoulder = RollingAnimation::blend(leftShoulder, 55) - TOTAL_BEND - strike * 95.0f;
+        float finalLeftElbow = RollingAnimation::blend(leftElbow, 96) + (strike < 0.0f ? -strike * 35.0f : strike * 45.0f);
 
-        float finalRightShoulder = RollingAnimation::blend(rightShoulder, 55) - TOTAL_BEND;
-        float finalRightElbow = RollingAnimation::blend(rightElbow, 96);
+        float finalRightShoulder = RollingAnimation::blend(rightShoulder, 55) - TOTAL_BEND + strike * 45.0f;
+        float finalRightElbow = RollingAnimation::blend(rightElbow, 96) + std::abs(strike) * 20.0f;
 
         glPushMatrix();
         glTranslatef(0, SHOULDER_Y, 0);
@@ -142,21 +142,17 @@ namespace
             }
         }
         SpearAnimation::update(seconds);
-        //float strike = SpearAnimation::getAttackProgress();
+        float strike = SpearAnimation::getAttackProgress();
 
-        //float attackLowerBend = LOWER_BEND + strike * 12.0f;
-        //float attackUpperBend = UPPER_BEND + strike * 6.0f;
-        //float torsoTwistY = -strike * 18.0f;
-
-        //glPushMatrix();
-        //glRotatef(torsoTwistY, 0.0f, 1.0f, 0.0f); // Twist upper body into the strike
-        //glScalef(1, torsoScale, torsoScale);
-        //drawTorso(attackLowerBend, MID_BEND, attackUpperBend, drawUpperBody);
-        //glPopMatrix();
+        // Torso winds back on wind-up and twists/leans into the thrust
+        float attackLowerBend = LOWER_BEND + strike * 14.0f;
+        float attackUpperBend = UPPER_BEND + strike * 8.0f;
+        float torsoTwistY = strike * 22.0f;
 
         glPushMatrix();
+        glRotatef(torsoTwistY, 0.0f, 1.0f, 0.0f);
         glScalef(1, torsoScale, torsoScale);
-        drawTorso(LOWER_BEND, MID_BEND, UPPER_BEND, drawUpperBody);
+        drawTorso(attackLowerBend, MID_BEND, attackUpperBend, drawUpperBody);
         glPopMatrix();
 
         glPushMatrix();
@@ -174,7 +170,7 @@ namespace
         glPopMatrix();
 
         glPushMatrix();
-        glTranslatef(-1.75f, -0.35f, 0.25f); 
+        glTranslatef(-1.90f, -0.35f, 0.35f); // Slightly wider X/Z so the spear clears the torso
         drawSpear();
         glPopMatrix();
         
